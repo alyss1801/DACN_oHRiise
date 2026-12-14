@@ -8,7 +8,7 @@ export type HrEmployee = {
 };
 export type HrContract = {
   id: string; employeeId: string; type: string; startsAt: string; endsAt: string | null;
-  status: "draft" | "scheduled" | "active" | "expired"; document: "missing" | "paper-signed" | "verified";
+  status: "draft" | "scheduled" | "active" | "expired"; document: "missing" | "paper-signed" | "verified" | "demo";
   ownerId: string; version: number; note: string; signedAt?: string; signedEvidence?: string; verifiedAt?: string; verifiedBy?: string; verificationEvidence?: string;
 };
 export type HrAsset = {

@@ -9,7 +9,7 @@ import { personaEmployeeIds } from "@/lib/authorization/demo-identity";
 import { StatusPill, WorkspaceHeader } from "@/features/employee/workspace-frame";
 import { useHrDemo } from "./hr-demo-context";
 import { hrDate, hrToday } from "./hr-demo-data";
-import { effectiveContractStatus } from "./contract-model";
+import { hasVerifiedActiveContract } from "./contract-model";
 import { assessmentError, probationTemplates, templateForDepartment, weightedScore, type ProbationAssessment, type ProbationScore } from "./probation-template";
 
 const labels = { assigned: "Chờ đánh giá", evaluated: "Đã gửi HR", activated: "Đã hoàn thành", "offboarding-required": "Chờ offboarding", "offboarding-started": "Đang offboarding" };
@@ -70,7 +70,7 @@ function ProbationDetail({ id, onNavigate, hrView }: { id: string; onNavigate: (
   const [decision, setDecision] = useState<"activate" | "offboard">("activate");
   const [reason, setReason] = useState("");
   if (!review || !person || (hrView ? !canAccessScopedRecord(session, { employeeId: person.id, branch: person.branch, department: person.department }) : review.managerId !== selfId)) return <p className="hr-empty">Không tìm thấy đánh giá trong phạm vi được cấp.</p>;
-  const contractReady = contracts.some((item) => item.employeeId === person.id && effectiveContractStatus(item, hrToday()) === "active");
+  const contractReady = hasVerifiedActiveContract(contracts, person.id, hrToday());
   const onboardingReady = cases.some((item) => item.employeeId === person.id && item.kind === "onboarding" && item.completedAt);
   const assessment = (): ProbationAssessment => ({ outcome, scores, evidence, updatedAt: new Date().toISOString() });
   const formError = assessmentError(templateId, assessment());

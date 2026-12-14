@@ -9,6 +9,7 @@ const documentStatus = {
   missing: "Chưa có bản ký",
   "paper-signed": "Đã ghi nhận bản ký giấy, chờ xác minh",
   verified: "HR đã xác minh bản ký giấy",
+  demo: "Hợp đồng mẫu chưa ký",
 } as const;
 
 function DocumentField({ label, value }: { label: string; value?: string | null }) {

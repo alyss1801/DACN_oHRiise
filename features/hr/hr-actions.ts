@@ -6,7 +6,7 @@ import { applyAssetCommand } from "./asset-model";
 import type { AssetCommand, AssetResult } from "./asset-model";
 import { applyAttendanceConfirmation, applyAttendanceResolution, closeTimesheetPeriod, openTimesheetPeriod, reviewAttendanceExplanation, reopenTimesheetPeriod, submitAttendanceExplanation } from "./attendance-model";
 import type { AttendanceCommand, AttendanceConfirmationCommand, AttendanceConfirmationResult, AttendanceExplanationResult, AttendanceResult } from "./attendance-model";
-import { effectiveContractStatus, recordPaperSignature, verifyPaperSignature } from "./contract-model";
+import { hasVerifiedActiveContract, recordPaperSignature, verifyPaperSignature } from "./contract-model";
 import { canCreateEmployee, nextEmployeeId } from "./employee-model";
 import { disableIsDue, offboardingChangeBlocker, offboardingInputError } from "./offboarding-model";
 import type { OffboardingDetails } from "./offboarding-model";
@@ -227,7 +227,7 @@ export function hrActions(initial: HrState, context: HrActionContext) {
     const current = assetState.current;
     const selected = current.cases.find((item) => item.id === caseId); if (!selected || !note.trim() || selected.completedAt || selected.cancelledAt) return false;
     if (taskId === "account") return false; // Only the Admin account workflow records the result.
-    if (taskId === "contract" && !current.contracts.some((item) => item.employeeId === selected.employeeId && effectiveContractStatus(item, hrToday()) === "active")) return false;
+    if (taskId === "contract" && !hasVerifiedActiveContract(current.contracts, selected.employeeId, hrToday())) return false;
     if (taskId === "asset" && (selected.kind === "onboarding" ? !current.assets.some((item) => item.holderId === selected.employeeId && item.status === "assigned" && current.assetHandovers.some((entry) => entry.assetId === item.id && entry.employeeId === selected.employeeId && entry.acknowledgedAt && !entry.returnedAt)) : current.assets.some((item) => item.holderId === selected.employeeId))) return false;
     if (!selected.tasks.some((task) => task.id === taskId && !task.doneAt)) return false;
     const timestamp = demoBusinessNow().toISOString();

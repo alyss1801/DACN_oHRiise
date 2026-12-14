@@ -98,6 +98,24 @@ test("four authenticated roles share requests, HR operations, mail and IAM while
     assert.equal(reply.status, 201);
     assert.equal((await call("mobile/mail", sessions.employee)).data.inbox[0].id, reply.data.id);
     assert.equal((await call("logout", hrWebSession, {})).status, 200);
+    await transaction((database) => {
+      const { operationsFor } = require("../lib/backend-demo/operations.ts");
+      const { hr } = operationsFor(database);
+      hr.contracts = hr.contracts.filter(item => item.document !== "demo");
+    });
+    await closeRepository();
+    const currentContracts = {};
+    for (const role of Object.keys(passwords)) {
+      const { user, businessDate } = await expect(role, "me");
+      const { contracts } = await expect(role, "hr");
+      const sample = contracts.find(item => item.id === `HD-DEMO-${user.employeeId}`);
+      assert.equal(sample.document, "demo");
+      assert.equal(sample.startsAt, businessDate);
+      assert.ok(sample.endsAt > businessDate);
+      assert.equal(contracts.filter(item => item.document === "demo").length, role === "hr" ? 4 : 1);
+      if (role === "team-lead") assert.ok(contracts.some(item => item.id === "HD-2026-092" && item.endsAt === null));
+      currentContracts[role] = sample;
+    }
     const person = (await call("me", sessions.employee)).data.user;
     const now = (await call("me", sessions.employee)).data.businessDate;
     const date = new Date(`${now}T12:00:00Z`);
@@ -262,6 +280,10 @@ test("four authenticated roles share requests, HR operations, mail and IAM while
     await stop(); await start();
     const afterRestart = await call("state", sessions.employee);
     assert.equal(afterRestart.status, 200); assert.deepEqual(afterRestart.data, beforeRestart.data);
+    for (const role of Object.keys(passwords)) {
+      const { contracts } = await expect(role, "hr");
+      assert.deepEqual(contracts.filter(item => item.id === currentContracts[role].id), [currentContracts[role]]);
+    }
     assert.equal((await call("me", sessions.hr)).data.user.role, "hr");
     assert.equal((await call("reports", sessions.employee)).status, 403);
     assert.equal((await call("logout", sessions.hr, {})).status, 200);

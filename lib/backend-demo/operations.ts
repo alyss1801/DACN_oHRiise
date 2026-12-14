@@ -1,4 +1,4 @@
-import { initialHrState } from "../../features/hr/hr-demo-data";
+import { initialHrState, type HrState } from "../../features/hr/hr-demo-data";
 import { initialCommunicationStore } from "../../features/communications/communications-model";
 import { effectiveLeaveEntitlement, initialLeaveStore, submitLeave, transitionLeave } from "../../features/leave/leave-model";
 import type { LeavePortion, LeaveRequest, LeaveStore, LeaveType } from "../../features/leave/leave-model";
@@ -8,13 +8,47 @@ import { actor, allowedCodes, audit, businessDate, DemoError, inScope, requireCo
 import { transaction } from "./repository";
 import type { DemoDatabase, StoredUser } from "./types";
 
+const demoContractTerms = [
+  { employeeId: "OH-0266", remainingDays: 14 },
+  { employeeId: "OH-0184", remainingDays: 30 },
+  { employeeId: "OH-0091", remainingDays: 60 },
+  { employeeId: "OH-0001", remainingDays: 90 },
+];
+
+function addDemoContracts(hr: HrState) {
+  const missing = demoContractTerms.filter(({ employeeId }) =>
+    hr.employees.some(person => person.id === employeeId && person.status !== "inactive")
+    && !hr.contracts.some(contract => contract.id === `HD-DEMO-${employeeId}`),
+  );
+  if (!missing.length) return;
+  const startsAt = businessDate();
+  for (const { employeeId, remainingDays } of missing) {
+    const end = new Date(`${startsAt}T00:00:00Z`);
+    end.setUTCDate(end.getUTCDate() + remainingDays - 1);
+    hr.contracts.push({
+      id: `HD-DEMO-${employeeId}`,
+      employeeId,
+      type: "Xác định thời hạn",
+      startsAt,
+      endsAt: end.toISOString().slice(0, 10),
+      status: "active",
+      document: "demo",
+      ownerId: "OH-0091",
+      version: 1,
+      note: "Hợp đồng mẫu dùng để minh họa thời hạn trong oHRiise.",
+    });
+  }
+}
+
 export function operationsFor(state: DemoDatabase) {
-  return state.operations ??= {
+  const operations = state.operations ??= {
     hr: structuredClone(initialHrState),
     leave: structuredClone(initialLeaveStore),
     wfh: structuredClone(emptyWfhStore),
     communications: { ...structuredClone(initialCommunicationStore), mail: [...(state.mobileMail ?? []), ...structuredClone(initialCommunicationStore.mail)] },
   };
+  addDemoContracts(operations.hr);
+  return operations;
 }
 
 function visibleLeave(state: DemoDatabase, user: StoredUser): LeaveStore {

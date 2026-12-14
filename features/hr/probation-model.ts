@@ -1,5 +1,5 @@
 import type { HrProbationReview, HrState } from "./hr-demo-data";
-import { effectiveContractStatus } from "./contract-model";
+import { hasVerifiedActiveContract } from "./contract-model";
 import { assessmentError, probationTemplates, templateForDepartment, type ProbationAssessment } from "./probation-template";
 
 type ProbationState = Pick<HrState, "employees" | "probationReviews" | "contracts" | "cases">;
@@ -46,7 +46,7 @@ export function decideProbationReview(state: ProbationState, input: { reviewId: 
   const person = state.employees.find((item) => item.id === review?.employeeId);
   if (!review || !person || review.status !== "evaluated" || review.version !== input.expectedVersion || person.status !== "probation") return { ok: false, error: "Đánh giá đã thay đổi hoặc nhân sự không còn ở giai đoạn thử việc." };
   if (!input.actorId || input.actorId === person.id || input.actorId === review.managerId || !input.actor.trim() || input.reason.trim().length < 8) return { ok: false, error: "HR khác quản lý/người được đánh giá phải ghi lý do quyết định tối thiểu 8 ký tự." };
-  if (input.decision === "activate" && (!state.contracts.some((item) => item.employeeId === person.id && effectiveContractStatus(item, input.businessDate) === "active") || !state.cases.some((item) => item.employeeId === person.id && item.kind === "onboarding" && item.completedAt))) return { ok: false, error: "Cần hoàn tất onboarding và xác minh hợp đồng đã hiệu lực trước khi chuyển đang làm việc." };
+  if (input.decision === "activate" && (!hasVerifiedActiveContract(state.contracts, person.id, input.businessDate) || !state.cases.some((item) => item.employeeId === person.id && item.kind === "onboarding" && item.completedAt))) return { ok: false, error: "Cần hoàn tất onboarding và xác minh hợp đồng đã hiệu lực trước khi chuyển đang làm việc." };
   const updated: HrProbationReview = { ...review, status: input.decision === "activate" ? "activated" : "offboarding-required", version: review.version + 1, decidedAt: input.at, decidedBy: input.actor.trim(), decisionReason: input.reason.trim() };
   return { ok: true, review: updated, state: { ...state, probationReviews: state.probationReviews.map((item) => item.id === review.id ? updated : item), employees: input.decision === "activate" ? state.employees.map((item) => item.id === person.id ? { ...item, status: "active" as const } : item) : state.employees } };
 }
