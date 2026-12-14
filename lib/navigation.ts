@@ -7,6 +7,7 @@ import {
   CircleDollarSign,
   Clock3,
   FileCheck2,
+  FileClock,
   FileText,
   Gauge,
   Goal,
@@ -55,6 +56,7 @@ const registry: NavGroup[] = [
       { id: "home", label: "Tổng quan", resource: "home", icon: Home },
       { id: "profile", label: "Hồ sơ của tôi", resource: "profile", icon: IdCard },
       { id: "attendance", label: "Chấm công", resource: "attendance", icon: Clock3 },
+      { id: "attendance-records", label: "Bản ghi công", resource: "attendance", icon: FileClock },
       { id: "schedule", label: "Lịch & Quỹ thời gian", resource: "attendance", icon: CalendarDays },
       { id: "approvals", label: "Yêu cầu & phê duyệt", resource: "approvals", icon: FileCheck2 },
     ],
@@ -94,13 +96,14 @@ const registry: NavGroup[] = [
       { id: "expense-review", label: "Duyệt chi phí", resource: "expense-review", icon: ReceiptText },
       { id: "reports", label: "Báo cáo", resource: "reports", icon: Gauge },
       { id: "misa-sync", label: "CSV công nội bộ", resource: "misa-sync", icon: CircleDollarSign },
+      { id: "recruitment", label: "Tuyển dụng & CV", resource: "ai-cv", icon: BriefcaseBusiness },
+      { id: "workflow-designer", label: "AI thiết kế quy trình", resource: "workflow-designer", icon: Bot },
       { id: "hr-policies", label: "Chính sách HR", resource: "hr-policies", icon: LibraryBig },
     ],
   },
   {
     label: "Làm việc từ xa",
     items: [
-      { id: "ai-cv", label: "AI CV Intelligence", resource: "ai-cv", icon: Bot },
       {
         id: "ai-wfh",
         label: "WFH & báo cáo ngày",
@@ -125,7 +128,6 @@ const registry: NavGroup[] = [
       { id: "notification-config", label: "Hạ tầng thông báo", resource: "notification-config", icon: Send },
       { id: "integrations", label: "Tích hợp", resource: "integrations", icon: Building2 },
       { id: "audit", label: "Nhật ký & cảnh báo", resource: "audit", icon: FileCheck2 },
-      { id: "ai-governance", label: "Quản trị AI", resource: "ai-governance", icon: Bot },
     ],
   },
   {
@@ -136,7 +138,7 @@ const registry: NavGroup[] = [
 
 // Optional showcase modules remain in the repository, but are not part of the
 // active HRM demo until their data and workflows are connected to the core model.
-export const deferredModules = new Set(["performance", "payslip", "expense-review", "ai-cv", "email-dlp", "notification-config", "catalogs"]);
+export const deferredModules = new Set(["performance", "payslip", "expense-review", "email-dlp", "notification-config", "catalogs"]);
 
 export function isDeferredModule(id: string) {
   return deferredModules.has(id);
@@ -144,7 +146,13 @@ export function isDeferredModule(id: string) {
 
 export function navigationFor(session: EffectiveSession) {
   const probationSources = session.permissions.find((permission) => permission.resource === "probation")?.sources ?? [];
+  const assigned: NavItem[] = [];
+  if (!can(session, "accounts")) {
+    if (session.governance?.reviews) assigned.push({ id: "access/reviews", label: "Rà soát truy cập", resource: "accounts", icon: FileCheck2 });
+    if (session.governance?.delegations) assigned.push({ id: "access/delegation", label: "Ủy quyền tạm thời", resource: "accounts", icon: UserRoundCog });
+  }
   return registry
     .map((group) => ({ ...group, items: group.items.filter((item) => !isDeferredModule(item.id) && can(session, item.resource) && (item.id !== "team-probation" || probationSources.includes("relationship") && ["team", "department"].includes(session.effectiveScope)) && (item.id !== "hr-probation" || probationSources.includes("template") && ["department", "branch", "company"].includes(session.effectiveScope))).map((item) => item.id === "notifications" ? { ...item, badge: undefined } : item) }))
-    .filter((group) => group.items.length > 0);
+    .filter((group) => group.items.length > 0)
+    .concat(assigned.length ? [{ label: "Tác vụ truy cập", items: assigned }] : []);
 }

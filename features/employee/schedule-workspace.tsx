@@ -11,6 +11,8 @@ import { resignationInputError } from "@/features/hr/resignation-model";
 import { hrToday } from "@/features/hr/hr-demo-data";
 import { personaEmployeeIds } from "@/lib/authorization/demo-identity";
 import { useSession } from "@/features/session/session-context";
+import { backendApi } from "@/components/authenticated-application";
+import { clientCommandKey } from "@/lib/client-command-key";
 
 const week = [
   { day: "Thứ Hai", date: "12/10", shift: "08:30–17:30", mode: "Văn phòng", active: true },
@@ -105,13 +107,13 @@ export function ScheduleWorkspace({ onNavigate }: { onNavigate: (id: string) => 
 }
 
 export function OffboardingStatusWorkspace() {
-  const { session, can } = useSession();
+  const { session, can, backendUser } = useSession();
   const { cases, assets, employees } = useHrDemo();
   const { requests, addBusinessRequest } = useDemoData();
   const [open, setOpen] = useState(false);
   const [lastWorkingDay, setLastWorkingDay] = useState("");
   const [reason, setReason] = useState("");
-  const selfId = personaEmployeeIds[session.id];
+  const selfId = (session.employeeId ?? personaEmployeeIds[session.id]);
   const person = employees.find((item) => item.id === selfId);
   const current = cases.find((item) => item.employeeId === selfId && item.kind === "offboarding" && !item.completedAt && !item.cancelledAt);
   const openRequest = requests.find((item) => item.type === "Nghỉ việc" && item.employeeId === selfId && ["pending", "hr-review"].includes(item.status) && !cases.some((entry) => entry.kind === "offboarding" && entry.sourceReference === item.id && entry.cancelledAt));
@@ -119,14 +121,19 @@ export function OffboardingStatusWorkspace() {
   const completed = cases.find((item) => item.employeeId === selfId && item.kind === "offboarding" && item.completedAt);
   const hasOpenRequest = Boolean(openRequest);
   const held = assets.filter((item) => item.holderId === selfId);
-  function submitResignation() {
+  async function submitResignation() {
     if (!can("offboarding-status", "create")) { toast.error("Bạn không có quyền gửi đơn xin nghỉ việc."); return; }
     const error = resignationInputError({ employee: person, lastWorkingDay, reason, today: hrToday(), requests, cases });
     if (error) { toast.error(error); return; }
     const manager = employees.find((item) => item.id === person?.managerId && item.status !== "inactive");
-    addBusinessRequest({ idPrefix: "RES-2026", type: "Nghỉ việc", employeeId: person!.id, employee: person!.name, initials: person!.initials, date: lastWorkingDay, detail: reason.trim(), approverId: manager?.id, approverName: manager?.name });
+    if (backendUser) {
+      try { await backendApi("staff-requests", { key: clientCommandKey(), type: "Nghỉ việc", date: lastWorkingDay, detail: reason.trim() }); }
+      catch (cause) { toast.error((cause as Error).message); return; }
+    } else {
+      addBusinessRequest({ idPrefix: "RES-2026", type: "Nghỉ việc", employeeId: person!.id, employee: person!.name, initials: person!.initials, date: lastWorkingDay, detail: reason.trim(), approverId: manager?.id, approverName: manager?.name });
+    }
     setOpen(false); setReason(""); setLastWorkingDay("");
-    toast.success(manager ? "Đã gửi đơn đến quản lý trực tiếp." : "Đã gửi đơn đến HR.");
+    toast.success(manager && manager.id !== backendUser?.employeeId ? "Đã gửi đơn xin nghỉ việc." : "Đã gửi đơn đến HR.");
   }
   return (
     <div className="page-stack">

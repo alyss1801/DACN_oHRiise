@@ -33,6 +33,7 @@ export type DataScope = {
 };
 
 export type Account = {
+  serverVersion?: number;
   id: string;
   employeeId: string;
   employeeCode: string;
@@ -73,6 +74,7 @@ export type AuditEvent = {
 };
 
 export type AssignmentDraft = {
+  expectedVersion?: number;
   accountId: string;
   templateIds: string[];
   overrides: Record<string, PermissionOverride>;

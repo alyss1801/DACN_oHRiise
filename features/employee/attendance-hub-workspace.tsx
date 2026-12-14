@@ -78,7 +78,7 @@ export function AttendanceHubWorkspace() {
   return (
     <div className="page-stack attendance-workspace">
       <WorkspaceHeader title="Điểm danh" subtitle="Tháng 10/2026 · 96% đúng giờ · 32h/40h" />
-      <nav className="module-tabs" aria-label="Chức năng điểm danh">
+      <nav className="segment-control module-tabs" aria-label="Chức năng điểm danh">
         {tabs.map((tab) => <button className={activeTab === tab.id ? "is-active" : ""} key={tab.id} onClick={() => setActiveTab(tab.id)}>{tab.label}</button>)}
       </nav>
       {activeTab === "gps" && <GpsAttendance state={checkState} onCheckIn={checkIn} onCheckOut={checkOut} statusFilter={statusFilter} setStatusFilter={setStatusFilter} visibleLogs={visibleLogs} />}

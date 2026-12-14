@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { backendApi } from "@/components/authenticated-application";
+import { useBackendSnapshot } from "@/components/use-backend-snapshot";
+import type { PersonalProfile, ProfileRecord } from "@/lib/backend-demo/types";
 import {
   Award,
   BadgeCheck,
@@ -44,15 +47,24 @@ const sections = [
   "Thiết bị",
 ];
 
-type ProfileRecord = {
-  id: string;
-  title: string;
-  organization: string;
-  detail: string;
-  period: string;
-};
-
 type RecordKind = "education" | "certificate";
+const emptyProfile: PersonalProfile = { contact: { phone: "", address: "" }, education: [], certificates: [] };
+
+async function avatarData(file: File) {
+  if (!["image/jpeg", "image/png"].includes(file.type) || file.size > 5_000_000) throw new Error("Chọn ảnh PNG hoặc JPEG dưới 5 MB.");
+  const image = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 96;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Không thể xử lý ảnh.");
+    const size = Math.min(image.width, image.height);
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, 96, 96);
+    context.drawImage(image, (image.width - size) / 2, (image.height - size) / 2, size, size, 0, 0, 96, 96);
+    return canvas.toDataURL("image/jpeg", 0.75);
+  } finally { image.close(); }
+}
 
 
 const initialEducation: ProfileRecord[] = [
@@ -67,19 +79,22 @@ const initialCertificates: ProfileRecord[] = [
 
 export function ProfileWorkspace() {
   const { session, fieldVisibility } = useSession();
-  const { assets, assetHandovers, applyAssetAction } = useHrDemo();
-  const selfId = personaEmployeeIds[session.id];
+  const { employees, assets, assetHandovers, applyAssetAction } = useHrDemo();
+  const selfId = (session.employeeId ?? personaEmployeeIds[session.id]);
+  const me = employees.find((item) => item.id === selfId);
   const devices = assets.filter((item) => item.holderId === selfId);
   const [section, setSection] = useState(sections[0]);
-  const [editOpen, setEditOpen] = useState(false);
   const [detailsVisible, setDetailsVisible] = useState(true);
-  const [phone, setPhone] = useState("090 315 8826");
-  const [address, setAddress] = useState(
-    "72 Nguyễn Thị Minh Khai, Quận 3, TP.HCM",
-  );
+  const backend = useBackendSnapshot("profile", emptyProfile);
+  const [localContact, setContact] = useState({ phone: "090 315 8826", address: "72 Nguyễn Thị Minh Khai, Quận 3, TP.HCM" });
+  const contact = backend.connected ? backend.snapshot.contact : localContact;
+  const [contactDraft, setContactDraft] = useState<typeof contact | null>(null);
+  const contactFormId = useId();
   const [photoName, setPhotoName] = useState("");
-  const [education, setEducation] = useState(initialEducation);
-  const [certificates, setCertificates] = useState(initialCertificates);
+  const [localEducation, setEducation] = useState(initialEducation);
+  const [localCertificates, setCertificates] = useState(initialCertificates);
+  const education = backend.connected ? backend.snapshot.education : localEducation;
+  const certificates = backend.connected ? backend.snapshot.certificates : localCertificates;
   const [recordEditor, setRecordEditor] = useState<{ kind: RecordKind; item?: ProfileRecord } | null>(null);
   const [recordDraft, setRecordDraft] = useState<Omit<ProfileRecord, "id">>({ title: "", organization: "", detail: "", period: "" });
 
@@ -94,8 +109,22 @@ export function ProfileWorkspace() {
 
   const privateValue = (value: string) => detailsVisible ? value : "••••••••";
 
-  function saveProfile() {
-    setEditOpen(false);
+  async function saveProfile(command: object) {
+    try { backend.replace(await backendApi<PersonalProfile>("profile", command)); return true; }
+    catch (cause) { toast.error((cause as Error).message); return false; }
+  }
+
+  async function saveContact(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const phone = contactDraft?.phone.trim();
+    const address = contactDraft?.address.trim();
+    if (!phone || !address) {
+      toast.error("Vui lòng nhập số điện thoại và địa chỉ.");
+      return;
+    }
+    if (backend.connected) { if (!await saveProfile({ action: "contact", phone, address })) return; }
+    else setContact({ phone, address });
+    setContactDraft(null);
     toast.success("Đã cập nhật thông tin liên hệ.");
   }
 
@@ -104,7 +133,7 @@ export function ProfileWorkspace() {
     setRecordDraft(item ? { title: item.title, organization: item.organization, detail: item.detail, period: item.period } : { title: "", organization: "", detail: "", period: "" });
   }
 
-  function saveRecord() {
+  async function saveRecord() {
     if (!recordEditor || !recordDraft.title.trim() || !recordDraft.organization.trim()) {
       toast.error("Vui lòng nhập tên và đơn vị cấp.");
       return;
@@ -112,14 +141,19 @@ export function ProfileWorkspace() {
     const update = (items: ProfileRecord[]) => recordEditor.item
       ? items.map((item) => item.id === recordEditor.item?.id ? { ...item, ...recordDraft } : item)
       : [...items, { id: `${recordEditor.kind}-${Date.now()}`, ...recordDraft }];
-    if (recordEditor.kind === "education") setEducation(update);
+    if (backend.connected) {
+      const kind = recordEditor.kind === "education" ? "education" : "certificates";
+      if (!await saveProfile({ action: "save-record", kind, id: recordEditor.item?.id, ...recordDraft })) return;
+    } else if (recordEditor.kind === "education") setEducation(update);
     else setCertificates(update);
     toast.success(recordEditor.item ? "Đã cập nhật thông tin." : "Đã thêm thông tin mới.");
     setRecordEditor(null);
   }
 
-  function removeRecord(kind: RecordKind, id: string) {
-    if (kind === "education") setEducation((items) => items.filter((item) => item.id !== id));
+  async function removeRecord(kind: RecordKind, id: string) {
+    if (backend.connected) {
+      if (!await saveProfile({ action: "remove-record", kind: kind === "education" ? kind : "certificates", id })) return;
+    } else if (kind === "education") setEducation((items) => items.filter((item) => item.id !== id));
     else setCertificates((items) => items.filter((item) => item.id !== id));
     toast.success("Đã xóa mục khỏi hồ sơ.");
   }
@@ -143,7 +177,7 @@ export function ProfileWorkspace() {
               {detailsVisible ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
               {detailsVisible ? "Ẩn thông tin" : "Hiện thông tin"}
             </button>
-            <button className="primary-button" onClick={() => setEditOpen(true)}>
+            <button className="primary-button" onClick={() => setContactDraft(contact)}>
               <Edit3 size={16} strokeWidth={1.5} /> Cập nhật hồ sơ
             </button>
           </div>
@@ -152,7 +186,10 @@ export function ProfileWorkspace() {
       <section className="profile-layout">
         <aside className="panel profile-summary">
           <div className="profile-photo">
-            <span>NH</span>
+            {backend.snapshot.avatar
+              // eslint-disable-next-line @next/next/no-img-element -- The inline image is already resized on upload.
+              ? <img src={backend.snapshot.avatar} width={96} height={96} alt="" style={{ borderRadius: "inherit", width: "100%", height: "100%", objectFit: "cover" }} />
+              : <span>{me?.initials ?? "HR"}</span>}
             <label
               aria-label="Đổi ảnh đại diện"
               title={photoName || "Đổi ảnh đại diện"}
@@ -162,9 +199,13 @@ export function ProfileWorkspace() {
                 className="sr-only"
                 type="file"
                 accept="image/png,image/jpeg"
-                onChange={(event) => {
+                onChange={async (event) => {
                   const file = event.target.files?.[0];
                   if (file) {
+                    if (backend.connected) {
+                      try { if (!await saveProfile({ action: "avatar", data: await avatarData(file) })) return; }
+                      catch (cause) { toast.error((cause as Error).message); return; }
+                    }
                     setPhotoName(file.name);
                     toast.success(`Đã chọn ${file.name} làm ảnh đại diện.`);
                   }
@@ -172,8 +213,8 @@ export function ProfileWorkspace() {
               />
             </label>
           </div>
-          <h3>Nguyễn Thu Hà</h3>
-          <p>Product Designer</p>
+          <h3>{me?.name ?? session.label}</h3>
+          <p>{me?.position ?? session.role}</p>
           <StatusPill tone="success">
             <BadgeCheck size={13} strokeWidth={1.5} /> Đang làm việc
           </StatusPill>
@@ -181,12 +222,12 @@ export function ProfileWorkspace() {
             <div>
               <IdCard size={15} strokeWidth={1.5} />
               <span>Mã nhân viên</span>
-              <strong>OH-0248</strong>
+              <strong>{selfId}</strong>
             </div>
             <div>
               <Building2 size={15} strokeWidth={1.5} />
               <span>Phòng ban</span>
-              <strong>Sản phẩm</strong>
+              <strong>{me?.department}</strong>
             </div>
             <div>
               <MapPin size={15} strokeWidth={1.5} />
@@ -206,7 +247,7 @@ export function ProfileWorkspace() {
           </div>
         </aside>
         <div className="panel profile-detail">
-          <div className="profile-tabs" role="tablist">
+          <div className="segment-control profile-tabs" role="tablist">
             {sections.map((item) => (
               <button
                 key={item}
@@ -227,7 +268,7 @@ export function ProfileWorkspace() {
                 subtitle="Thông tin định danh trong hồ sơ nhân sự."
               />
               <div className="info-grid">
-                <Info label="Họ và tên" value="Nguyễn Thu Hà" />
+                <Info label="Họ và tên" value={me?.name ?? ""} />
                 <Info label="Ngày sinh" value={privateValue("18/04/1997")} sensitive={!detailsVisible} />
                 <Info label="Giới tính" value="Nữ" />
                 <Info
@@ -248,12 +289,12 @@ export function ProfileWorkspace() {
                 subtitle="Cơ cấu và quan hệ báo cáo hiện tại."
               />
               <div className="info-grid">
-                <Info label="Chức danh" value="Product Designer" />
+                <Info label="Chức danh" value={me?.position ?? ""} />
                 <Info label="Phòng ban" value="Sản phẩm" />
                 <Info label="Quản lý trực tiếp" value="Trần Minh Quân" />
                 <Info label="Ngày vào làm" value="04/03/2024" />
                 <Info label="Loại hình" value="Toàn thời gian" />
-                <Info label="Nơi làm việc" value="HCM-Q1 · Hybrid" />
+                <Info label="Nơi làm việc" value={me?.branch ?? ""} />
               </div>
             </div>
           )}
@@ -265,15 +306,15 @@ export function ProfileWorkspace() {
                 subtitle="Bạn có thể tự cập nhật các trường này."
               />
               <div className="info-grid">
-                <Info label="Email công ty" value="ha.nguyen@ohriise.vn" />
+                <Info label="Email công ty" value={me?.email ?? ""} />
                 <Info
                   label="Số điện thoại"
-                  value={mask("phone", phone)}
+                  value={mask("phone", contact.phone)}
                   sensitive={fieldVisibility("phone") !== "visible"}
                 />
                 <Info
                   label="Địa chỉ"
-                  value={mask("address", address)}
+                  value={mask("address", contact.address)}
                   sensitive={fieldVisibility("address") !== "visible"}
                   wide
                 />
@@ -336,47 +377,50 @@ export function ProfileWorkspace() {
         </div>
       </section>
       <WorkflowDialog
-        open={editOpen}
-        onOpenChange={setEditOpen}
+        open={contactDraft !== null}
+        onOpenChange={(open) => { if (!open) setContactDraft(null); }}
         title="Cập nhật thông tin liên hệ"
-        description="Thay đổi sẽ được lưu vào lịch sử hồ sơ."
+        description="Chỉnh sửa số điện thoại và địa chỉ hiển thị trong hồ sơ demo."
         footer={
           <>
             <button
               className="secondary-button"
-              onClick={() => setEditOpen(false)}
+              onClick={() => setContactDraft(null)}
             >
               Hủy
             </button>
-            <button className="primary-button" onClick={saveProfile}>
+            <button className="primary-button" type="submit" form={contactFormId}>
               Lưu thay đổi
             </button>
           </>
         }
       >
-        <div className="form-grid">
+        {contactDraft && <form id={contactFormId} className="form-grid" onSubmit={saveContact}>
           <FormField label="Email công ty">
             <div className="input-wrap">
               <Mail size={15} strokeWidth={1.5} />
-              <input value="ha.nguyen@ohriise.vn" disabled />
+              <input value={me?.email ?? ""} disabled />
             </div>
           </FormField>
           <FormField label="Số điện thoại" required>
             <div className="input-wrap">
               <Phone size={15} strokeWidth={1.5} />
               <input
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
+                type="tel"
+                required
+                value={contactDraft.phone}
+                onChange={(event) => setContactDraft({ ...contactDraft, phone: event.target.value })}
               />
             </div>
           </FormField>
           <FormField label="Địa chỉ hiện tại" required>
             <textarea
-              value={address}
-              onChange={(event) => setAddress(event.target.value)}
+              required
+              value={contactDraft.address}
+              onChange={(event) => setContactDraft({ ...contactDraft, address: event.target.value })}
             />
           </FormField>
-        </div>
+        </form>}
       </WorkflowDialog>
       <WorkflowDialog
         open={recordEditor !== null}

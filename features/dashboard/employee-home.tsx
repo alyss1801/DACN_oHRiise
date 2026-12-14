@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CalendarDays, ClipboardCheck, FileText, Laptop2 } from "lucide-react";
+import { ArrowRight, CalendarDays, ClipboardCheck, Clock3, FileText, Laptop2, Plus, UsersRound } from "lucide-react";
 import { useSession } from "@/features/session/session-context";
 import { useDemoClock } from "@/features/demo/demo-clock-context";
 import { useLeaveDemo } from "@/features/leave/leave-demo-context";
@@ -10,16 +10,16 @@ import { useDemoData } from "@/features/demo/demo-data-context";
 import { useWfhDemo } from "@/features/wfh/wfh-demo-context";
 import { personaEmployeeIds } from "@/lib/authorization/demo-identity";
 import { canAccessScopedRecord } from "@/lib/authorization/engine";
-import { StatusPill, WorkspaceHeader } from "@/features/employee/workspace-frame";
+import { StatusPill } from "@/features/employee/workspace-frame";
 
-export function EmployeeHome({ onNavigate }: { onNavigate: (id: string) => void }) {
+export function EmployeeHome({ onNavigate, mobileDemo = false }: { onNavigate: (id: string) => void; mobileDemo?: boolean }) {
   const { session, can } = useSession();
   const { businessDate } = useDemoClock();
   const { store: leaveStore } = useLeaveDemo();
   const { employees, attendance, selfPunches, attendanceConfirmations, attendanceExplanations, leaveAdjustments, contracts, cases, probationReviews, assets, periods, policies } = useHrDemo();
   const { requests } = useDemoData();
   const { store: wfhStore } = useWfhDemo();
-  const selfId = personaEmployeeIds[session.id];
+  const selfId = (session.employeeId ?? personaEmployeeIds[session.id]);
   const person = employees.find((item) => item.id === selfId);
   const todayRow = attendance.find((item) => item.employeeId === selfId && item.date === businessDate);
   const todayLeave = leaveStore.requests.find((item) => item.employeeId === selfId && (item.status === "approved" || item.status === "cancellation-pending") && item.from <= businessDate && item.to >= businessDate);
@@ -53,9 +53,55 @@ export function EmployeeHome({ onNavigate }: { onNavigate: (id: string) => void 
     ...(todayWfh?.checkOutAt && !todayWfh.reportSubmittedAt ? [{ title: "Nộp báo cáo WFH", detail: "Báo cáo sau phiên làm việc là căn cứ HR đối soát.", route: `ai-wfh/${todayPlan?.id}` }] : []),
     ...ownCases.flatMap((item) => item.kind === "onboarding" && item.tasks.some((task) => task.id === "asset" && !task.doneAt) ? [{ title: "Xác nhận tài sản được bàn giao", detail: `Quy trình ${item.id} đang chờ hoàn tất.`, route: "profile" }] : []),
   ];
-  return <div className="page-stack hr-core home-core"><WorkspaceHeader title="Tổng quan" action={can("approvals", "create") ? <button className="primary-button" onClick={() => onNavigate("approvals/leave/new")}>Tạo đơn nghỉ</button> : undefined} />
-    <section className="home-core-facts" aria-label="Tình trạng cá nhân"><article className="panel"><span>Ngày {businessDate}</span><strong>{person ? todayStatus : "Không có hồ sơ nhân sự tự thân"}</strong>{person && <button className="row-action" onClick={() => onNavigate("attendance")}>Xem công của tôi <ArrowRight size={14} /></button>}</article><article className="panel"><span>Phép năm khả dụng</span><strong>{leave ? `${leave.available} ngày` : "—"}</strong><small>{leave ? `${leave.used} đã dùng · ${leave.reserved} đang giữ` : "Chỉ hiện khi persona liên kết nhân sự"}</small>{person && <button className="row-action" onClick={() => onNavigate("approvals/leave")}>Xem đơn nghỉ <ArrowRight size={14} /></button>}</article><article className="panel"><span>Việc cần tôi xử lý</span><strong>{tasks.length}</strong><small>{tasks.length ? "Từ đúng đơn, phiên và hồ sơ được giao" : "Hiện không có tác vụ cá nhân"}</small></article></section>
-    <section className="panel home-core-focus"><div className="hr-core-heading"><div><h2>Việc tiếp theo</h2></div></div>{tasks.length ? <div className="home-core-task-list">{tasks.map((item) => <button key={`${item.title}-${item.route}`} onClick={() => onNavigate(item.route)}><ClipboardCheck size={17} /><span><strong>{item.title}</strong><small>{item.detail}</small></span><ArrowRight size={15} /></button>)}</div> : <p className="hr-empty">Chưa có việc cá nhân đang chờ.</p>}</section>
-    {person ? <section className="panel home-core-focus"><div className="hr-core-heading"><div><h2>Hành trình nhân sự</h2><p>{person.id} · {person.position} · {person.department} · {person.branch}</p></div><StatusPill tone={person.status === "inactive" ? "neutral" : "success"}>{person.status === "probation" ? "Thử việc" : person.status === "inactive" ? "Đã nghỉ" : "Đang làm việc"}</StatusPill></div><div className="home-core-links"><button onClick={() => onNavigate("profile")}><ClipboardCheck size={16} /><span>Hồ sơ và nhiệm vụ</span><strong>{ownCases.length} quy trình mở</strong></button><button onClick={() => onNavigate("contracts")}><FileText size={16} /><span>Hợp đồng</span><strong>{ownContracts[0]?.id ?? "Chưa có"}</strong></button><button onClick={() => onNavigate("profile")}><Laptop2 size={16} /><span>Tài sản đang giữ</span><strong>{ownedAssets.length}</strong></button><button onClick={() => onNavigate("schedule")}><CalendarDays size={16} /><span>Lịch & quỹ thời gian</span><strong>Kỳ {businessDate.slice(0, 7)}</strong></button></div></section> : <section className="panel home-core-focus"><h2>Không có hồ sơ cá nhân trong bộ seed</h2><p>Persona quản trị chỉ có quyền nghiệp vụ được cấp; không tự thấy công, phép hoặc hồ sơ nhạy cảm của nhân viên.</p>{can("admin-overview") && <button className="primary-button" onClick={() => onNavigate("admin-overview")}>Mở quản trị hệ thống</button>}</section>}
-  </div>;
+  const date = new Date(`${businessDate}T12:00:00+07:00`);
+  const dayLabel = new Intl.DateTimeFormat("vi-VN", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
+  const resources = [
+    { label: "Hồ sơ và nhiệm vụ", value: `${ownCases.length} quy trình mở`, icon: ClipboardCheck, route: "profile", visible: can("profile") },
+    { label: "Hợp đồng", value: ownContracts[0]?.id ?? "Chưa có", icon: FileText, route: "contracts", visible: can("contracts") },
+    { label: "Tài sản đang giữ", value: `${ownedAssets.length} tài sản`, icon: Laptop2, route: "profile", visible: can("profile") },
+    { label: "Lịch & quỹ thời gian", value: `Kỳ ${businessDate.slice(0, 7)}`, icon: CalendarDays, route: "schedule", visible: can("attendance") },
+  ];
+  return (
+    <div className="home-core personal-overview">
+      <header className="overview-heading">
+        <div><p><CalendarDays size={15} aria-hidden="true" /><time dateTime={businessDate}>{dayLabel}</time></p><h1>Hôm nay</h1>{person && <span>{person.name} <i>·</i> {person.position}</span>}</div>
+        {mobileDemo ? <button className="primary-button" onClick={() => onNavigate("ai-wfh")}><CalendarDays size={17} /> Đơn WFH</button>
+          : can("approvals", "create") && <button className="primary-button" onClick={() => onNavigate("approvals/leave/new")}><Plus size={17} /> Tạo đơn nghỉ</button>}
+      </header>
+      <div className="overview-layout">
+        <div className="overview-main">
+          <section className="panel overview-attendance" aria-labelledby="overview-work-title">
+            <div className="overview-section-label"><span className="workspace-title-icon" data-tone="emerald"><Clock3 size={19} aria-hidden="true" /></span><h2 id="overview-work-title">Chấm công hôm nay</h2></div>
+            <div className="overview-work-body">
+              <div><strong>{person ? todayStatus.replace(" · check-in demo", "").replace("Chưa có bản ghi demo", "Chưa có bản ghi công") : "Tài khoản chưa liên kết hồ sơ nhân sự"}</strong>
+                {person && <button className="secondary-button" onClick={() => onNavigate("attendance")}>Mở chấm công <ArrowRight size={15} /></button>}
+                {!person && can("admin-overview") && <button className="secondary-button" onClick={() => onNavigate("admin-overview")}>Quản trị hệ thống <ArrowRight size={15} /></button>}
+              </div>
+              <div className="overview-day" aria-hidden="true"><span>Tháng {Number(businessDate.slice(5, 7))}</span><strong>{businessDate.slice(-2)}</strong></div>
+            </div>
+          </section>
+          <section className="panel overview-tasks" aria-labelledby="overview-tasks-title">
+            <div className="overview-section-label"><span className="workspace-title-icon" data-tone="amber"><ClipboardCheck size={19} aria-hidden="true" /></span><h2 id="overview-tasks-title">Việc cần xử lý</h2><b>{tasks.length}</b></div>
+            {tasks.length ? <div className="overview-rows">{tasks.map((item) => <button key={`${item.title}-${item.route}`} onClick={() => onNavigate(item.route)}><span><strong>{item.title}</strong><small>{item.detail}</small></span><ArrowRight size={15} /></button>)}</div> : <p className="overview-empty">Bạn chưa có việc nào đang chờ xử lý.</p>}
+            {can("approvals") && <button className="row-action" onClick={() => onNavigate("approvals")}>Xem yêu cầu & phê duyệt <ArrowRight size={15} /></button>}
+          </section>
+        </div>
+        <div className="overview-side">
+          {person && <>
+            <section className="panel overview-leave" aria-labelledby="overview-leave-title">
+              <div className="overview-section-label"><span className="workspace-title-icon" data-tone="rose"><CalendarDays size={19} aria-hidden="true" /></span><h2 id="overview-leave-title">Quỹ phép năm</h2></div>
+              {leave ? <><div className="overview-leave-total"><strong>{leave.available}</strong><span>ngày khả dụng</span></div><dl><div><dt>Đã dùng</dt><dd>{leave.used} ngày</dd></div><div><dt>Đang giữ</dt><dd>{leave.reserved} ngày</dd></div></dl></> : <p className="overview-empty">Chưa xác định được quỹ phép hiện hành.</p>}
+              <button className="row-action" onClick={() => onNavigate("approvals/leave")}>Xem đơn nghỉ <ArrowRight size={15} /></button>
+            </section>
+            <section className="panel overview-resources" aria-labelledby="overview-resources-title">
+              <div className="overview-section-label"><span className="workspace-title-icon"><UsersRound size={19} aria-hidden="true" /></span><h2 id="overview-resources-title">Hồ sơ công việc</h2></div>
+              <div className="overview-person"><span>{person.department} · {person.branch}</span><StatusPill tone={person.status === "inactive" ? "neutral" : person.status === "probation" ? "blue" : "success"}>{person.status === "probation" ? "Thử việc" : person.status === "inactive" ? "Đã nghỉ" : "Đang làm việc"}</StatusPill></div>
+              <div className="overview-rows">{resources.filter((item) => item.visible).map(({ label, value, icon: Icon, route }) => <button key={label} onClick={() => onNavigate(route)}><Icon size={16} aria-hidden="true" /><span><strong>{label}</strong><small>{value}</small></span><ArrowRight size={14} /></button>)}</div>
+            </section>
+          </>}
+          {!person && <section className="panel overview-resources"><div className="overview-section-label"><span className="workspace-title-icon"><UsersRound size={19} aria-hidden="true" /></span><h2>Tài khoản</h2></div><div className="overview-rows"><button onClick={() => onNavigate("profile")}><span><strong>{session.label}</strong><small>Hồ sơ của tôi</small></span><ArrowRight size={15} /></button></div></section>}
+        </div>
+      </div>
+    </div>
+  );
 }

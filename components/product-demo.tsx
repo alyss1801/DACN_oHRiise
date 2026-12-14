@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { ThemeProvider } from "next-themes";
-import Image from "next/image";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { CalendarCheck, Mail, Menu } from "lucide-react";
 import { Toaster } from "sonner";
 import { CommandMenu } from "./command-menu";
-import { LoginScreen } from "./login-screen";
+import { AuthenticatedApplication } from "./authenticated-application";
 import { ModuleWorkspace } from "./module-workspace";
 import { Sidebar } from "./layout/sidebar";
-import { TopBar } from "./layout/top-bar";
+import { isFocusItemActive } from "./focus/navigation";
 import { EmployeeHome } from "@/features/dashboard/employee-home";
 import { DemoDataProvider } from "@/features/demo/demo-data-context";
 import { useDemoData } from "@/features/demo/demo-data-context";
@@ -19,32 +19,32 @@ import { HrDemoProvider, useHrDemo } from "@/features/hr/hr-demo-context";
 import { LeaveDemoProvider, useLeaveDemo } from "@/features/leave/leave-demo-context";
 import { WfhDemoProvider, useWfhDemo } from "@/features/wfh/wfh-demo-context";
 import { CommunicationsProvider, useCommunications } from "@/features/communications/communications-context";
-import { ModuleVisualProvider } from "@/features/employee/workspace-frame";
+import { FormField, ModuleVisualProvider, WorkspacePageTitle, WorkflowDialog } from "@/features/employee/workspace-frame";
 import { SessionProvider, useSession } from "@/features/session/session-context";
 import { IamSessionBridge } from "@/features/session/iam-session-bridge";
 import { navigationFor } from "@/lib/navigation";
-import { visualForModule } from "@/lib/module-visuals";
 
-export function ProductDemo({ initialModule = "home" }: { initialModule?: string }) {
-  const [signedIn, setSignedIn] = useState(false);
+export function ProductDemo({ initialModule = "home", sandbox = true, mobileDemo = false }: { initialModule?: string; sandbox?: boolean; mobileDemo?: boolean }) {
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
+    <AuthenticatedApplication>{(user, logout) => mobileDemo && user.role !== "employee" && user.role !== "hr" ? (
+      <main className="fatal-state"><h1>Chọn tài khoản demo</h1><p>Đăng nhập bằng tài khoản Nhân viên hoặc HR để dùng bản mobile.</p><button className="primary-button" onClick={logout}>Đăng xuất</button></main>
+    ) : <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false}>
       <DemoClockProvider><DemoDataProvider><WfhDemoProvider>
         <SessionProvider>
           <HrDemoProvider><CommunicationsProvider><LeaveDemoProvider><IamProvider>
             <IamSessionBridge />
-            {signedIn ? <AuthenticatedProduct initialModule={initialModule} onSignOut={() => setSignedIn(false)} /> : <LoginScreen onSignIn={() => setSignedIn(true)} />}
+            <AuthenticatedProduct key={user.id} initialModule={initialModule} sandbox={sandbox} onSignOut={logout} mobileDemo={mobileDemo} />
             <Toaster theme="light" position="bottom-right" richColors closeButton />
           </IamProvider></LeaveDemoProvider></CommunicationsProvider></HrDemoProvider>
         </SessionProvider>
       </WfhDemoProvider></DemoDataProvider></DemoClockProvider>
-    </ThemeProvider>
+    </ThemeProvider>}</AuthenticatedApplication>
   );
 }
 
-function AuthenticatedProduct({ initialModule, onSignOut }: { initialModule: string; onSignOut: () => void }) {
-  const { session } = useSession();
+function AuthenticatedProduct({ initialModule, onSignOut, sandbox, mobileDemo }: { initialModule: string; onSignOut: () => void; sandbox: boolean; mobileDemo: boolean }) {
+  const { session, backendUser } = useSession();
   const { resetHrDemo } = useHrDemo();
   const { resetLeaveDemo } = useLeaveDemo();
   const { resetWfhDemo } = useWfhDemo();
@@ -57,11 +57,18 @@ function AuthenticatedProduct({ initialModule, onSignOut }: { initialModule: str
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<string | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const visibleItems = useMemo(() => navigationFor(session).flatMap((group) => group.items), [session]);
-  const activeTitle = visibleItems.flatMap((item) => [item, ...(item.children ?? [])]).find((item) => item.id === activeId || (item.id === "access/users" && activeId.startsWith("access/")) || (item.id !== "access/users" && activeId.startsWith(`${item.id}/`)))?.label ?? "Truy cập bị giới hạn";
-  const moduleVisual = visualForModule(activeId.startsWith("access/") ? "accounts" : activeId);
+  const groups = useMemo(() => navigationFor(session), [session]);
+  const activeGroup = groups.find((group) => group.items.some(matchesModule));
+  const activeItem = activeGroup?.items.find(matchesModule);
+  const activeTitle = activeItem?.children?.find((item) => item.id === activeId)?.label ?? activeItem?.label ?? "Không gian làm việc";
+  const remoteArea = activeId.startsWith("ai-wfh") || activeId === "approvals/wfh/new";
+  const interactiveModule = remoteArea || activeId === "email" || activeId === "approvals" || activeId.startsWith("approvals/");
+
+  function matchesModule(item: { id: string; children?: { id: string }[] }) {
+    return isFocusItemActive(item.id, activeId) || item.children?.some((child) => child.id === activeId);
+  }
 
   useEffect(() => {
     // Restore the per-tab shell preference after hydration.
@@ -77,11 +84,18 @@ function AuthenticatedProduct({ initialModule, onSignOut }: { initialModule: str
     function onPopState() {
       const id = moduleFromLocation();
       setActiveId(normalizeModuleId(id));
+      setMobileOpen(false);
     }
     window.addEventListener("popstate", onPopState);
+    const mobileViewport = window.matchMedia("(max-width: 900px)");
+    function onViewportChange(event: MediaQueryListEvent) {
+      if (!event.matches) setMobileOpen(false);
+    }
+    mobileViewport.addEventListener("change", onViewportChange);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("popstate", onPopState);
+      mobileViewport.removeEventListener("change", onViewportChange);
     };
   }, []);
 
@@ -94,7 +108,8 @@ function AuthenticatedProduct({ initialModule, onSignOut }: { initialModule: str
       return;
     }
     setActiveId(nextId);
-    const nextUrl = nextId.startsWith("access/") ? `/admin/${nextId}` : nextId === "home" ? "/" : `/?module=${encodeURIComponent(nextId)}`;
+    const nextUrl = mobileDemo ? (nextId === "home" ? "/mobile" : `/mobile?module=${encodeURIComponent(nextId)}`)
+      : sandbox ? `/sandbox?module=${encodeURIComponent(nextId)}` : nextId.startsWith("access/") ? `/admin/${nextId}` : nextId === "home" ? "/" : `/?module=${encodeURIComponent(nextId)}`;
     window.history.pushState({ module: nextId }, "", nextUrl);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
@@ -107,29 +122,81 @@ function AuthenticatedProduct({ initialModule, onSignOut }: { initialModule: str
     });
   }
 
+  function changeToolsOpen(open: boolean) {
+    setToolsOpen(open);
+    if (!open) setConfirmReset(false);
+  }
+
+  function resetDemo() {
+    resetHrDemo();
+    resetLeaveDemo();
+    resetBusinessRequests();
+    resetWfhDemo();
+    resetIamDemo();
+    resetCommunicationsDemo();
+    changeToolsOpen(false);
+    setMobileOpen(false);
+    navigate("home", true);
+  }
+
+  function navigateFromMenu(id: string) {
+    navigate(id);
+    setMobileOpen(false);
+  }
+
+  const renderTitle = (action?: React.ReactNode) => <WorkspacePageTitle moduleId={activeId} title={activeTitle} group={activeGroup?.label} icon={activeItem?.icon} action={action} />;
+  const probationOwnsTitle = activeId === "hr-probation" && activeItem?.id === activeId;
+  const sidebarProps = {
+    activeId,
+    onSignOut,
+    onToggleCollapsed: toggleSidebar,
+    onCommand: () => setCommandOpen(true),
+    onTools: mobileDemo ? undefined : () => changeToolsOpen(true),
+  };
+  const workspace = activeId === "home" ? <EmployeeHome onNavigate={navigate} mobileDemo={mobileDemo} />
+    : <ModuleWorkspace renderTitle={probationOwnsTitle ? renderTitle : undefined} moduleId={activeId} onHome={() => navigate("home")} onNavigate={navigate} mobileDemo={mobileDemo} />;
+
   return (
-    <div className={`app-shell${sidebarCollapsed ? " sidebar-is-collapsed" : ""}`}>
-      <Sidebar activeId={activeId} onNavigate={navigate} mobileOpen={mobileOpen} onMobileClose={() => setMobileOpen(false)} onSignOut={onSignOut} collapsed={sidebarCollapsed} onToggleCollapsed={toggleSidebar} />
+    <div className={`app-shell${sidebarCollapsed ? " sidebar-is-collapsed" : ""}${mobileDemo ? " mobile-full-shell" : ""}`}>
+      <a className="workspace-skip" href="#workspace-content">Đến nội dung chính</a>
+      <aside className={`sidebar desktop-sidebar${sidebarCollapsed ? " is-collapsed" : ""}`}>
+        <Sidebar {...sidebarProps} onNavigate={navigate} collapsed={sidebarCollapsed} />
+      </aside>
+      <Dialog.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        {mobileDemo ? <nav className="mobile-full-dock" aria-label="Điều hướng nhanh">
+          <Dialog.Trigger className="mobile-full-dock-button" aria-label="Mở danh sách phân hệ"><Menu size={20} aria-hidden="true" /> Phân hệ</Dialog.Trigger>
+          <button className="mobile-full-dock-button" aria-current={remoteArea ? "page" : undefined} onClick={() => navigate("ai-wfh")}><CalendarCheck size={20} aria-hidden="true" /> Đơn WFH</button>
+          <button className="mobile-full-dock-button" aria-current={activeId === "email" ? "page" : undefined} onClick={() => navigate("email")}><Mail size={20} aria-hidden="true" /> Email</button>
+        </nav> : <Dialog.Trigger className="icon-button mobile-menu-button" aria-label="Mở menu"><Menu size={21} strokeWidth={1.5} /></Dialog.Trigger>}
+        <Dialog.Overlay className="dialog-overlay sidebar-scrim" />
+        <Dialog.Content className="sidebar sidebar-drawer" aria-describedby={undefined}>
+          <Dialog.Title className="sr-only">Điều hướng oHRiise</Dialog.Title>
+          <Sidebar {...sidebarProps} onNavigate={navigateFromMenu} collapsed={false} mobile />
+        </Dialog.Content>
+      </Dialog.Root>
       <div className="app-main">
-        <TopBar title={activeTitle} visual={moduleVisual} onMenu={() => setMobileOpen(true)} onCommand={() => setCommandOpen(true)} onNavigate={navigate} />
-        <div className="demo-clock-bar"><label>Đồng hồ nghiệp vụ <select value={clock.mode} onChange={(event) => clock.setMode(event.target.value as "scenario" | "real")}><option value="scenario">Ngày kịch bản</option><option value="real">Thời gian thực</option></select></label>{clock.mode === "scenario" && <input type="date" aria-label="Ngày kịch bản" value={clock.scenarioDate} onChange={(event) => clock.setScenarioDate(event.target.value)} />}{session.id === "system-admin" && <button type="button" onClick={() => setConfirmReset(true)}>Đặt lại HR · phép · WFH · IAM</button>}</div>
-        {confirmReset && <section className="demo-reset-confirm" aria-label="Xác nhận đặt lại dữ liệu demo"><div><strong>Đặt lại dữ liệu demo?</strong><span>Hồ sơ HR, đơn phép, WFH, IAM, email và thông báo sẽ trở về dữ liệu mẫu.</span></div><button className="secondary-button" onClick={() => setConfirmReset(false)}>Hủy</button><button className="primary-button" onClick={() => { resetHrDemo(); resetLeaveDemo(); resetBusinessRequests(); resetWfhDemo(); resetIamDemo(); resetCommunicationsDemo(); setConfirmReset(false); navigate("home", true); }}>Xác nhận đặt lại</button></section>}
-        <main className="page-content">
-          {pendingNavigation && <section className="iam-navigation-guard"><div><strong>Bạn có thay đổi chưa lưu</strong><span>Lưu hoặc hủy bản nháp trước khi rời khỏi không gian hiện tại.</span></div><button className="secondary-button" onClick={() => setPendingNavigation(null)}>Tiếp tục chỉnh sửa</button><button className="secondary-button" onClick={() => { discardAssignment(); discardTemplateDraft(); const target = pendingNavigation; setPendingNavigation(null); navigate(target, true); }}>Hủy thay đổi & rời đi</button><button className="primary-button" onClick={() => { if (assignmentDraft) applyAssignment(); if (templateDraft) saveTemplateDraft(); const target = pendingNavigation; setPendingNavigation(null); navigate(target, true); }}>Lưu & rời đi</button></section>}
-          <AnimatePresence initial={false}>
-            {moduleVisual && !reduceMotion && <motion.div className="module-transition" key={`visual-${activeId}`} aria-hidden="true" initial={{ opacity: 1 }} animate={{ opacity: 0 }} exit={{ opacity: 0 }} transition={{ duration: .14, delay: .48 }}>
-              <motion.div className="module-transition-sweep" initial={{ opacity: 0, scaleX: .2 }} animate={{ opacity: [0, .92, 0], scaleX: [0.2, 1, 1.12] }} transition={{ duration: .4, times: [0, .42, 1], ease: "easeOut" }} />
-              <motion.div className="module-transition-asset" initial={{ opacity: 0, scale: .94, y: 8 }} animate={{ opacity: [0, 1, 1, 0], scale: [.94, 1, .62, .42], x: [0, 0, "-22vw", "-31vw"], y: [8, 0, -76, -128] }} transition={{ duration: .56, times: [0, .28, .76, 1], ease: [0.2, .75, .25, 1] }}><Image src={moduleVisual.asset} alt="" width={260} height={195} priority /></motion.div>
-            </motion.div>}
-          </AnimatePresence>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div className="route-stage" key={`${activeId}-${clock.mode}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: reduceMotion ? 0 : 0.22, delay: moduleVisual && !reduceMotion ? .16 : 0, ease: [0.2, 0.75, 0.25, 1] }}>
-              <ModuleVisualProvider moduleId={activeId}>{activeId === "home" ? <EmployeeHome onNavigate={navigate} /> : <ModuleWorkspace moduleId={activeId} onHome={() => navigate("home")} onNavigate={navigate} />}</ModuleVisualProvider>
-            </motion.div>
-          </AnimatePresence>
+        <main id="workspace-content" className="page-content" tabIndex={-1}>
+          {activeId !== "home" && !probationOwnsTitle && renderTitle()}
+          {pendingNavigation && <section className="iam-navigation-guard"><div><strong>Bạn có thay đổi chưa lưu</strong><span>Lưu hoặc hủy bản nháp trước khi rời khỏi không gian hiện tại.</span></div><button className="secondary-button" onClick={() => setPendingNavigation(null)}>Tiếp tục chỉnh sửa</button><button className="secondary-button" onClick={() => { discardAssignment(); discardTemplateDraft(); const target = pendingNavigation; setPendingNavigation(null); navigate(target, true); }}>Hủy thay đổi & rời đi</button><button className="primary-button" onClick={async () => { if (assignmentDraft && !await applyAssignment()) return; if (templateDraft && !await saveTemplateDraft()) return; const target = pendingNavigation; setPendingNavigation(null); navigate(target, true); }}>Lưu & rời đi</button></section>}
+          <div className="route-stage" key={`${activeId}-${clock.mode}`}>
+            <ModuleVisualProvider moduleId={activeId}>{mobileDemo && !interactiveModule && activeId !== "home"
+              ? <fieldset className="mobile-module-preview" disabled aria-label="Xem giao diện phân hệ">{workspace}</fieldset>
+              : workspace}</ModuleVisualProvider>
+          </div>
         </main>
       </div>
-      <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} onNavigate={navigate} />
+      <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} onNavigate={navigateFromMenu} />
+      <WorkflowDialog open={toolsOpen} onOpenChange={changeToolsOpen} title="Đồng hồ nghiệp vụ" description={`Ngày nghiệp vụ hiện tại: ${clock.businessDate}`} footer={
+        confirmReset ? <><button className="secondary-button" onClick={() => setConfirmReset(false)}>Hủy</button><button className="primary-button" onClick={resetDemo}>Xác nhận đặt lại</button></> :
+          session.id === "system-admin" ? <button className="secondary-button" onClick={() => setConfirmReset(true)}>Đặt lại dữ liệu mẫu cục bộ</button> :
+            <button className="secondary-button" onClick={() => changeToolsOpen(false)}>Xong</button>
+      }>
+        <div className="demo-clock-fields">
+          <FormField label="Chế độ"><select value={clock.mode} disabled={Boolean(backendUser)} onChange={(event) => clock.setMode(event.target.value as "scenario" | "real")}><option value="scenario">Ngày kịch bản</option><option value="real">Thời gian thực</option></select></FormField>
+          {clock.mode === "scenario" && <FormField label="Ngày kịch bản"><input type="date" value={clock.scenarioDate} onChange={(event) => clock.setScenarioDate(event.target.value)} /></FormField>}
+          {confirmReset && <p role="status">Chỉ đặt lại dữ liệu mô phỏng cục bộ. Tài khoản, quyền, đơn WFH và bản nháp AI trên máy chủ được giữ nguyên.</p>}
+        </div>
+      </WorkflowDialog>
     </div>
   );
 }

@@ -1,0 +1,295 @@
+/* Shared surfaces, controls and icon tones for the classic and Focus shells. */
+.app-shell .sidebar,
+.app-shell .sidebar-footer,
+.sidebar-drawer,
+.loading-sidebar {
+  background: var(--background-soft);
+}
+
+.sidebar .nav-item,
+.sidebar .nav-item.is-active {
+  min-height: 40px;
+  border-radius: 12px;
+}
+
+.sidebar .nav-item.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: var(--pill-shadow);
+}
+
+.sidebar .nav-subitem.is-active {
+  background: var(--surface);
+  color: var(--accent);
+  border-radius: 10px;
+}
+
+.nav-item > svg { color: var(--text-secondary); }
+.nav-item.is-active > svg { color: var(--accent); }
+
+.page-stack { gap: 24px; }
+.workspace-page-title { margin-bottom: 24px; padding-bottom: 0; }
+.workspace-page-title h1, .overview-heading h1 {
+  color: var(--text-primary);
+  font-size: clamp(22px, 2vw, 28px);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+
+.workspace-page-title p { color: var(--text-secondary); font-size: 13px; }
+.overview-heading { margin-bottom: 24px; padding-bottom: 0; }
+:is(.panel-heading, .data-panel-head, .request-library-content > header, .detail-tab-panel) :is(h2, h3) {
+  color: var(--text-primary);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.panel,
+:is(.request-tile, .overview-stat, .device-card, .hr-stat, .terminal-card, .workflow-library-card, .backend-login) {
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+:is(.panel, .workflow-dialog, .command-dialog) :is(.panel, .workflow-form-card) {
+  box-shadow: none;
+}
+
+.request-library {
+  gap: 16px;
+  overflow: visible;
+  background: transparent;
+}
+
+.request-library-content { padding: 0; }
+.request-library-content > header { padding: 0; }
+.request-library > .segment-control { flex-direction: row; padding: 4px; }
+.request-library > .segment-control > button { min-height: 34px; padding: 6px 11px; }
+.request-library > .segment-control > button.is-active {
+  background: var(--surface);
+  color: var(--text-primary);
+}
+.request-tile-grid { gap: 16px; }
+.request-tile {
+  min-height: 86px;
+  grid-template-columns: 40px minmax(0, 1fr) 18px;
+  padding: 14px 16px;
+  transition: transform 200ms ease, box-shadow 200ms ease;
+}
+.request-tile:hover {
+  transform: translateY(-2px);
+  background: var(--surface);
+  box-shadow: var(--hover-shadow);
+}
+
+:is(.sidebar .sidebar-scope-trigger, .sidebar-search, .input-wrap, .login-shell .input-wrap, .compact-search,
+    .approval-search, .approval-center-search, .candidate-search, .iam-search,
+    .mail-search, .request-search, .workflow-search, .command-input-wrap,
+    .filter-button, .filter-select) {
+  background: var(--control-fill);
+  border-radius: 12px;
+}
+
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"]), select, textarea) {
+  border: 0;
+  border-radius: 12px;
+  background: var(--control-fill);
+  color: var(--text-primary);
+  transition: background-color 160ms ease, box-shadow 160ms ease;
+}
+
+:is(.input-wrap, .compact-search, .approval-search, .approval-center-search, .candidate-search, .iam-search,
+    .mail-search, .request-search, .workflow-search, .command-input-wrap) input {
+  background: transparent;
+  box-shadow: none;
+}
+
+:is(.sidebar-search, .sidebar .sidebar-scope-trigger, .input-wrap, .login-shell .input-wrap, .compact-search,
+    .approval-search, .approval-center-search, .candidate-search, .iam-search,
+    .mail-search, .request-search, .workflow-search, .command-input-wrap, .filter-button, .filter-select):hover,
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="hidden"], [type="color"]), select, textarea):hover {
+  background-color: var(--control-hover);
+}
+
+:is(.input-wrap, .login-shell .input-wrap, .compact-search, .approval-search, .approval-center-search,
+    .candidate-search, .iam-search, .mail-search, .request-search, .workflow-search, .command-input-wrap):focus-within {
+  background: var(--surface);
+  box-shadow: 0 0 0 2px var(--focus-halo);
+}
+
+:is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+:is(input, select, textarea)[aria-invalid="true"] {
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+:is(.input-wrap, .compact-search, .approval-search, .approval-center-search, .candidate-search, .iam-search,
+    .mail-search, .request-search, .workflow-search, .command-input-wrap) input:is(:hover, :focus-visible) {
+  background: transparent;
+}
+
+.segment-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 0;
+  height: auto;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--control-fill);
+}
+
+.segment-control > :is(button, a, span) {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  min-width: 0;
+  height: auto;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: normal;
+}
+
+.segment-control > :is(button, a):hover { color: var(--text-primary); background: var(--surface-hover); }
+.segment-control > :is(.is-active, .active, [aria-pressed="true"], [aria-selected="true"], [aria-current="page"], span) {
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  box-shadow: var(--pill-shadow);
+}
+
+.segment-control > button > svg { flex: none; }
+
+.semantic-icon,
+.workspace-title-icon,
+.attendance-method-symbol,
+.activity-icon,
+.notification-icon,
+.contract-icon,
+.device-icon,
+.device-card-icon,
+.terminal-result-icon,
+.ai-product-symbol,
+.iam-template-symbol,
+.iam-governance-icon,
+.iam-deferred-icon,
+.iam-empty > span,
+.offboarding-self-empty > span,
+.section-title > span:has(> svg),
+.workflow-shortcuts button > span:has(> svg),
+.form-card-head > span:has(> svg),
+.template-choice > span:has(> svg),
+.org-root > span:has(> svg),
+.org-child > span:has(> svg),
+.integration-card-head > span:has(> svg),
+.model-head > span:has(> svg),
+.denied-icon,
+.compact-empty > svg,
+.request-inbox-empty > svg {
+  display: inline-grid;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--badge-fill, var(--icon-violet-bg));
+  color: var(--badge-ink, var(--icon-violet));
+}
+
+[data-tone="emerald"] { --badge-fill: var(--icon-emerald-bg); --badge-ink: var(--icon-emerald); }
+[data-tone="amber"] { --badge-fill: var(--icon-amber-bg); --badge-ink: var(--icon-amber); }
+[data-tone="blue"] { --badge-fill: var(--icon-blue-bg); --badge-ink: var(--icon-blue); }
+[data-tone="rose"] { --badge-fill: var(--icon-rose-bg); --badge-ink: var(--icon-rose); }
+
+:is(.activity-icon.green, .notification-icon.success, .attendance-method-symbol, .device-card-icon, .terminal-result-icon) {
+  --badge-fill: var(--icon-emerald-bg);
+  --badge-ink: var(--icon-emerald);
+  background: var(--badge-fill);
+  color: var(--badge-ink);
+}
+:is(.activity-icon.amber, .notification-icon.warning, .iam-deferred-icon) {
+  background: var(--icon-amber-bg);
+  color: var(--icon-amber);
+}
+:is(.activity-icon.blue, .notification-icon.blue, .device-icon) {
+  background: var(--icon-blue-bg);
+  color: var(--icon-blue);
+}
+:is(.notification-icon.danger, .denied-icon) {
+  background: var(--icon-rose-bg);
+  color: var(--icon-rose);
+}
+.iam-template-symbol.custom { background: var(--icon-violet-bg); color: var(--icon-violet); }
+
+:is(.attendance-hub, .attendance-center, .self-attendance, .attendance-workspace) :is(.section-title, .form-card-head) > span {
+  --badge-fill: var(--icon-emerald-bg);
+  --badge-ink: var(--icon-emerald);
+}
+:is(.wfh-workspace, .wfh-ai-page, .wfh-ai-boundary) :is(.section-title, .form-card-head) > span {
+  --badge-fill: var(--icon-blue-bg);
+  --badge-ink: var(--icon-blue);
+}
+
+:is(.semantic-icon, .workspace-title-icon, .attendance-method-symbol, .activity-icon, .notification-icon,
+    .contract-icon, .device-icon, .device-card-icon, .terminal-result-icon, .ai-product-symbol, .iam-template-symbol,
+    .iam-governance-icon, .iam-deferred-icon, .denied-icon) > svg { stroke-width: 2px; }
+.request-tile > .semantic-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--badge-fill, var(--icon-violet-bg));
+  color: var(--badge-ink, var(--icon-violet));
+}
+
+:is(.approval-empty, .compact-empty, .request-inbox-empty, .hr-empty, .leave-empty, .team-hub-empty) {
+  justify-items: center;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
+}
+
+:is(.compact-empty, .request-inbox-empty) > svg { padding: 10px; stroke-width: 2; }
+:is(.compact-empty, .approval-empty, .request-inbox-empty) :is(strong, h3) { color: var(--text-primary); font-size: 16px; }
+.request-empty.compact-empty { min-height: 150px; }
+
+.fatal-state > .semantic-icon {
+  color: var(--badge-ink, var(--icon-violet));
+}
+
+table { border-collapse: separate; border-spacing: 0 3px; }
+tbody > tr > :first-child { border-start-start-radius: 10px; border-end-start-radius: 10px; }
+tbody > tr > :last-child { border-start-end-radius: 10px; border-end-end-radius: 10px; }
+tbody > tr:is(:hover, :focus-within) > td { background-color: var(--surface-hover); }
+
+.login-alternative { margin-block: 12px; color: var(--text-secondary); text-align: center; font-size: 13px; }
+.brand-wordmark { display: inline-flex; max-width: 100%; }
+
+@media (max-width: 620px) {
+  .page-stack { gap: 20px; }
+  .workspace-page-title { margin-bottom: 18px; }
+  .request-tile-grid { gap: 12px; }
+  .segment-control > :is(button, a) { font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .request-tile { transition: none; }
+  .request-tile:hover { transform: none; }
+}

@@ -34,10 +34,10 @@ export function WfhReconciliationPanel({ month, branch, department }: { month: s
   const visible = scoped.filter((item) => (status === "all" || (status === "pending" ? !item.review : item.review?.decision === status)) && (!query || `${item.requestId} ${item.employeeId} ${employees.find((person) => person.id === item.employeeId)?.name ?? ""}`.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi"))));
   const selected = scoped.find((item) => item.requestId === selectedId && !item.review);
   const conflict = selected && (attendance.some((row) => row.employeeId === selected.employeeId && row.date === selected.date) || leaveDates.some((leave) => leave.employeeId === selected.employeeId && leave.date === selected.date));
-  function decide(decision: "confirmed" | "excluded") {
+  async function decide(decision: "confirmed" | "excluded") {
     if (!selected || !can("timesheets", "edit")) return;
     const request = requests.find((item) => item.id === selected.requestId);
-    const result = review(request, { requestId: selected.requestId, employeeId: selected.employeeId, expectedVersion: selected.version, decision, actorId: personaEmployeeIds[session.id] ?? `demo-persona:${session.id}`, actor: session.label, reason, periodStatus: period?.status, hasRawAttendance: attendance.some((row) => row.employeeId === selected.employeeId && row.date === selected.date), hasApprovedLeave: leaveDates.some((leave) => leave.employeeId === selected.employeeId && leave.date === selected.date) });
+    const result = await review(request, { requestId: selected.requestId, employeeId: selected.employeeId, expectedVersion: selected.version, decision, actorId: (session.employeeId ?? personaEmployeeIds[session.id]) ?? `demo-persona:${session.id}`, actor: session.label, reason, periodStatus: period?.status, hasRawAttendance: attendance.some((row) => row.employeeId === selected.employeeId && row.date === selected.date), hasApprovedLeave: leaveDates.some((leave) => leave.employeeId === selected.employeeId && leave.date === selected.date) });
     if (!result.ok) { toast.error(result.error); return; }
     setSelectedId(""); setReason("");
     toast.success(decision === "confirmed" ? "Đã xác nhận phiên WFH cho snapshot kỳ công demo." : "Đã loại phiên WFH khỏi kỳ công demo.");

@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Bot, Check, KeyRound, Mail, MapPin, Plus, Send, ShieldCheck, Smartphone, Wifi } from "lucide-react";
+import { AlertTriangle, Check, KeyRound, Mail, MapPin, Plus, Send, ShieldCheck, Smartphone, Wifi } from "lucide-react";
 import { toast } from "sonner";
-import { useDemoData } from "@/features/demo/demo-data-context";
+import { WorkflowDesigner } from "@/components/workflow-designer/workflow-designer";
 import { FormField, StatusPill, WorkflowDialog, WorkspaceHeader } from "@/features/employee/workspace-frame";
 import { demoIntegrations } from "@/lib/demo-integrations";
 import { useIam } from "./iam/iam-context";
 import { useHrDemo } from "@/features/hr/hr-demo-context";
+import { useBackendSnapshot } from "@/components/use-backend-snapshot";
 
 export function AdminOverviewWorkspace({ onNavigate }: { onNavigate: (id: string) => void }) {
   const { accounts, accessReviews } = useIam();
@@ -36,7 +37,11 @@ export function BranchesWorkspace() {
 }
 
 export function IntegrationsWorkspace() {
-  return <div className="page-stack"><WorkspaceHeader eyebrow="SYSTEM INTEGRATIONS" title="Tích hợp" description="Định hướng và giới hạn adapter hiện có trong demo. Không có phép thử kết nối giả." /><section className="integration-cards">{demoIntegrations.map((service) => <article className="panel" key={service.id}><div className="integration-card-head"><span><Smartphone size={19} strokeWidth={1.5} /></span><StatusPill tone="neutral">{service.state}</StatusPill></div><h3>{service.name}</h3><p>{service.detail}</p><div><span>Kiểm tra gần nhất</span><strong>Chưa có health endpoint</strong></div></article>)}</section></div>;
+  const { snapshot, error } = useBackendSnapshot<{ database: string; aiConfigured: boolean } | null>("system/integrations", null);
+  return <div className="page-stack">
+    <section className="integration-cards">{demoIntegrations.map((service) => <article className="panel" key={service.id}><div className="integration-card-head"><span><Smartphone size={19} strokeWidth={1.5} /></span><StatusPill tone="neutral">{service.id === "workflow-ai" && snapshot ? snapshot.aiConfigured ? "Đã cấu hình Gemini" : "Chế độ mô phỏng" : service.state}</StatusPill></div><h3>{service.name}</h3><p>{service.detail}</p></article>)}</section>
+    <details className="panel integration-status-detail"><summary>Chi tiết giám sát kết nối</summary><p>{snapshot ? `Máy chủ đã đọc dữ liệu từ ${snapshot.database}. Thẻ Gemini hiển thị trạng thái cấu hình.` : error || "Đang chờ trạng thái từ máy chủ."}</p></details>
+  </div>;
 }
 
 export function CatalogsWorkspace() {
@@ -55,26 +60,8 @@ export function EmailDlpWorkspace() {
 
 function PolicyToggle({ label, description, checked, setChecked }: { label: string; description: string; checked: boolean; setChecked: (value: boolean) => void }) { return <label className="policy-toggle"><div><strong>{label}</strong><span>{description}</span></div><input type="checkbox" checked={checked} onChange={(event) => setChecked(event.target.checked)} /></label>; }
 
-export function AiGovernanceWorkspace() {
-  const { addAuditEvent } = useDemoData();
-  const [threshold, setThreshold] = useState(70);
-  const [retention, setRetention] = useState(30);
-  const [frequency, setFrequency] = useState(45);
-  const [blur, setBlur] = useState(true);
-  const [protectedAttributes, setProtectedAttributes] = useState(true);
-  const [saved, setSaved] = useState(false);
-  const [reasonOpen, setReasonOpen] = useState(false);
-  const [reason, setReason] = useState("");
-  const [detail, setDetail] = useState<"cv" | "wfh" | null>(null);
-
-  function savePolicy() {
-    if (reason.trim().length < 12) { toast.error("Cần lý do thay đổi ít nhất 12 ký tự."); return; }
-    addAuditEvent({ actor: "Admin A · Lê Hải Nam", action: "UPDATE_AI_POLICY", target: "AI-GOVERNANCE-V4", result: "success", source: "Demo session", detail: `Threshold ${threshold}%, retention ${retention} ngày, frequency ${frequency} phút. ${reason}` });
-    setSaved(true); setReasonOpen(false); setReason(""); toast.success("Đã lưu chính sách AI và ghi audit log.");
-  }
-
-  return <div className="page-stack"><WorkspaceHeader eyebrow="AI GOVERNANCE" title="Mô hình & chính sách AI" description="Phiên bản, ngưỡng tin cậy, privacy và audit — không thực hiện review nghiệp vụ." action={<button className="primary-button" onClick={() => setReasonOpen(true)}>Lưu thay đổi</button>} /><section className="ai-governance-grid"><article className="panel model-card"><div className="model-head"><span><Bot size={21} strokeWidth={1.5} /></span><StatusPill tone="success">Production</StatusPill></div><h3>CV Match Engine</h3><p className="mono">cv-match-v4.2.1</p><div><span>Health</span><strong>Healthy · 128 ms</strong></div><div><span>Deployment</span><strong>02/10/2026</strong></div><button className="secondary-button wide" onClick={() => setDetail("cv")}>Xem methodology</button></article><article className="panel model-card"><div className="model-head"><span><Bot size={21} strokeWidth={1.5} /></span><StatusPill tone="success">Production</StatusPill></div><h3>WFH Evidence Classifier</h3><p className="mono">wfh-evidence-v3.8.0</p><div><span>Health</span><strong>Healthy · 96 ms</strong></div><div><span>Deployment</span><strong>29/09/2026</strong></div><button className="secondary-button wide" onClick={() => setDetail("wfh")}>Xem run history</button></article><article className="panel governance-policy"><span className="eyebrow">HUMAN REVIEW POLICY</span><FormField label={`Ngưỡng bắt buộc xem xét · ${threshold}%`}><input type="range" min="50" max="95" value={threshold} onChange={(event) => setThreshold(Number(event.target.value))} /></FormField><FormField label={`WFH evidence retention · ${retention} ngày`}><input type="range" min="7" max="90" value={retention} onChange={(event) => setRetention(Number(event.target.value))} /></FormField><FormField label={`Tần suất bằng chứng · ${frequency} phút`}><input type="range" min="15" max="120" step="15" value={frequency} onChange={(event) => setFrequency(Number(event.target.value))} /></FormField><PolicyToggle label="Làm mờ nội dung nhạy cảm" description="Áp dụng trước khi lưu ảnh bằng chứng." checked={blur} setChecked={setBlur} /><PolicyToggle label="Cấm protected attributes" description="Tuổi, giới tính, ảnh và tình trạng hôn nhân không được dùng để chấm CV." checked={protectedAttributes} setChecked={setProtectedAttributes} />{saved && <StatusPill tone="success"><Check size={12} strokeWidth={1.5} /> Đã lưu và ghi audit</StatusPill>}</article></section><section className="panel data-panel"><div className="data-panel-head"><div><span className="eyebrow">MODEL POLICY CHANGES</span><h3>Lịch sử triển khai gần đây</h3></div></div><div className="catalog-row"><span className="mono">02/10</span><strong>CV Match v4.2.1 · điều chỉnh trọng số experience</strong><StatusPill tone="success">Approved</StatusPill><span>Admin B</span></div><div className="catalog-row"><span className="mono">29/09</span><strong>WFH Evidence v3.8 · bật privacy blur</strong><StatusPill tone="success">Approved</StatusPill><span>Admin B</span></div></section><WorkflowDialog open={reasonOpen} onOpenChange={setReasonOpen} title="Lưu chính sách AI" description="Thay đổi sẽ được ghi vào audit và áp dụng cho lần chạy tiếp theo." footer={<><button className="secondary-button" onClick={() => setReasonOpen(false)}>Hủy</button><button className="primary-button" onClick={savePolicy}>Lưu và ghi audit</button></>}><FormField label="Lý do thay đổi" required><textarea value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Nêu mục tiêu, tác động và người phê duyệt..." /></FormField></WorkflowDialog>{detail && <WorkflowDialog open onOpenChange={(open) => !open && setDetail(null)} title={detail === "cv" ? "CV Match methodology" : "WFH model run history"} description={detail === "cv" ? "cv-match-v4.2.1 · production" : "wfh-evidence-v3.8.0 · production"} footer={<button className="primary-button" onClick={() => setDetail(null)}>Đóng</button>}>{detail === "cv" ? <div className="methodology"><p><strong>Kỹ năng 45%</strong> · evidence từ kinh nghiệm và dự án.</p><p><strong>Kinh nghiệm 30%</strong> · độ sâu, thời gian và quy mô.</p><p><strong>Học vấn 15%</strong> · chứng chỉ liên quan.</p><p><strong>Ngoại ngữ 10%</strong> · theo yêu cầu JD.</p><div className="privacy-note"><ShieldCheck size={14} strokeWidth={1.5} /><span>Không sử dụng protected attributes.</span></div></div> : <div className="run-history"><p><strong>07/10 · 09:02</strong><span>3 sessions · 18 evidence · 1 manual review</span></p><p><strong>06/10 · 09:01</strong><span>5 sessions · 31 evidence · 0 errors</span></p><p><strong>05/10 · 09:04</strong><span>4 sessions · 24 evidence · 2 low-confidence</span></p></div>}</WorkflowDialog>}</div>;
-}
+// Compatibility export: the retired AI monitoring screen now opens the draft designer.
+export function AiGovernanceWorkspace() { return <WorkflowDesigner />; }
 
 export function NotificationConfigWorkspace() {
   const [testing, setTesting] = useState(false);

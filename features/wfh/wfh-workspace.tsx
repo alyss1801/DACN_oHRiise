@@ -34,13 +34,13 @@ export function WfhWorkspace({ moduleId, onNavigate }: { moduleId: string; onNav
   const { employees, periods } = useHrDemo();
   const { requests } = useDemoData();
   const { store, run } = useWfhDemo();
-  const selfId = personaEmployeeIds[persona.id];
+  const selfId = persona.employeeId ?? personaEmployeeIds[persona.id];
   const visible = requests.filter((item) => {
     if (item.type !== "WFH") return false;
     const person = employees.find((entry) => entry.id === item.employeeId || entry.name === item.employee);
     return person && canAccessScopedRecord(persona, { employeeId: person.id, managerId: person.managerId, branch: person.branch, department: person.department, team: person.primaryTeamId });
   }).sort((a, b) => b.date.localeCompare(a.date));
-  const selectedId = moduleId.split("/")[1];
+  const selectedId = moduleId.split("/")[1] ?? (moduleId === "ai-wfh-session" ? visible.find(item => item.employeeId === selfId && item.status === "approved" && item.date === clock.businessDate)?.id : undefined);
   const selected = visible.find((item) => item.id === selectedId);
   return <div className="page-stack hr-core wfh-core"><WorkspaceHeader title="WFH & báo cáo ngày" action={<button className="primary-button" onClick={() => onNavigate("approvals/wfh/new")}>Tạo đơn WFH</button>} />
     {selected ? <><button className="hr-back" onClick={() => onNavigate("ai-wfh")}><ArrowLeft size={15} /> Tất cả đơn WFH</button><WfhDetail key={selected.id} request={selected} session={store.sessions.find((item) => item.requestId === selected.id)} selfId={selfId} businessDate={clock.businessDate} periodStatus={periods.find((item) => item.id === selected.date.slice(0, 7))?.status} run={run} onNavigate={onNavigate} /></> : <section className="panel hr-directory"><div className="hr-core-heading"><h2>Đơn và phiên WFH ({visible.length})</h2></div><div className="table-scroll"><table className="data-table"><thead><tr><th>Mã đơn</th><th>Nhân sự</th><th>Ngày</th><th>Kế hoạch</th><th>Trạng thái</th><th /></tr></thead><tbody>{visible.map((item) => { const linked = store.sessions.find((entry) => entry.requestId === item.id); return <tr key={item.id}><td className="mono">{item.id}</td><td>{item.employee}</td><td>{dateLabel(item.date)}</td><td>{item.detail}</td><td><StatusPill tone={linked?.review?.decision === "confirmed" ? "success" : linked?.review?.decision === "excluded" ? "neutral" : linked?.reportSubmittedAt ? "success" : item.status === "rejected" ? "neutral" : "warning"}>{stateLabel(item, linked)}</StatusPill></td><td><button className="row-action" onClick={() => onNavigate(`ai-wfh/${item.id}`)}>Mở <ArrowRight size={14} /></button></td></tr>; })}</tbody></table></div>{!visible.length && <p className="hr-empty">Chưa có đơn WFH trong phạm vi hiện tại. Hãy tạo đơn và chờ người quản lý duyệt.</p>}</section>}
@@ -50,11 +50,11 @@ export function WfhWorkspace({ moduleId, onNavigate }: { moduleId: string; onNav
 function WfhDetail({ request, session, selfId, businessDate, periodStatus, run, onNavigate }: { request: BusinessRequest; session?: WfhSession; selfId?: string; businessDate: string; periodStatus: "reconciling" | "closed" | "exported" | undefined; run: ReturnType<typeof useWfhDemo>["run"]; onNavigate: (id: string) => void }) {
   const [draft, setDraft] = useState(session?.reportDraft ?? "");
   const owner = !!selfId && request.employeeId === selfId;
-  function action(kind: "check-in" | "check-out" | "save-report" | "submit-report") {
+  async function action(kind: "check-in" | "check-out" | "save-report" | "submit-report") {
     if (!selfId) return;
-    const result = run(request, { action: kind, requestId: request.id, employeeId: selfId, expectedVersion: session?.version ?? 0, periodStatus, reportText: draft });
+    const result = await run(request, { action: kind, requestId: request.id, employeeId: selfId, expectedVersion: session?.version ?? 0, periodStatus, reportText: draft });
     if (!result.ok) { toast.error(result.error); return; }
-    toast.success(kind === "check-in" ? "Đã bắt đầu phiên WFH demo." : kind === "check-out" ? "Đã kết thúc phiên; hãy nộp báo cáo ngày." : kind === "save-report" ? "Đã lưu nháp báo cáo cục bộ." : "Đã nộp báo cáo ngày trong demo.");
+    toast.success(kind === "check-in" ? "Đã bắt đầu phiên WFH demo." : kind === "check-out" ? "Đã kết thúc phiên; hãy nộp báo cáo ngày." : kind === "save-report" ? "Đã lưu nháp báo cáo." : "Đã nộp báo cáo ngày.");
   }
   return <section className="panel wfh-detail"><div className="hr-core-heading"><div><span className="eyebrow">{request.id} · {request.employee}</span><h2>WFH ngày {dateLabel(request.date)}</h2></div><StatusPill tone={session?.reportSubmittedAt ? "success" : "warning"}>{stateLabel(request, session)}</StatusPill></div><p>{request.detail}</p><div className="wfh-session-facts"><div><Clock3 size={16} /><span>Bắt đầu</span><strong>{timeLabel(session?.checkInAt)}</strong></div><div><Clock3 size={16} /><span>Kết thúc</span><strong>{timeLabel(session?.checkOutAt)}</strong></div><div><FileText size={16} /><span>Nộp báo cáo</span><strong>{timeLabel(session?.reportSubmittedAt)}</strong></div></div>
     {request.status !== "approved" && <p className="hr-empty">Chờ quyết định đơn WFH trước khi mở phiên. <button className="row-action" onClick={() => onNavigate("approvals")}>Mở đơn</button></p>}

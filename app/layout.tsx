@@ -4,6 +4,8 @@ import "@fontsource/be-vietnam-pro/500.css";
 import "@fontsource/be-vietnam-pro/600.css";
 import "@fontsource/be-vietnam-pro/700.css";
 import "./globals.css";
+import "./workspace.css";
+import "./design-system.css";
 
 export const metadata: Metadata = {
   title: "oHRiise — People operations, elevated",

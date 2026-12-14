@@ -44,7 +44,7 @@ export function DailyReportWorkspace() {
           <div className="daily-submit-row">
             <details className="report-rights-note">
               <summary><Info size={15} strokeWidth={1.5} /> AI không tham gia khi bạn soạn báo cáo</summary>
-              <p>Sau khi gửi, Team Lead có thể dùng AI để đối chiếu bằng chứng. Thiếu bằng chứng không được xem là kết luận vi phạm.</p>
+              <p>Sau khi gửi, người phụ trách xem báo cáo và ghi nhận kết quả đối soát theo quyền được cấp.</p>
             </details>
             <button className="primary-button" onClick={submitReport} disabled={submitted}><Send size={15} strokeWidth={1.5} /> {submitted ? "Đã gửi báo cáo" : "Gửi Daily Report"}</button>
           </div>

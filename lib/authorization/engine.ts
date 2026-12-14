@@ -71,7 +71,7 @@ export function fieldVisibility(
 export function canAccessScopedRecord(
   session: EffectiveSession,
   record: { branch?: string; department?: string; team?: string; employeeId?: string; managerId?: string },
-  currentEmployeeId = personaEmployeeIds[session.id] ?? "",
+  currentEmployeeId = session.employeeId ?? personaEmployeeIds[session.id] ?? "",
 ) {
   if (session.effectiveScope === "company") return true;
   if (session.effectiveScope === "branch") return record.branch === (session.scopeTarget ?? session.branch);

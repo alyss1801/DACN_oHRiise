@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowLeft, Check, Eye, EyeOff, LockKeyhole, Plus, ShieldAlert, Sparkles } from "lucide-react";
+import { ArrowLeft, Check, Eye, EyeOff, LockKeyhole, Plus, ShieldAlert, Sparkles, Workflow } from "lucide-react";
 import { toast } from "sonner";
 import { useSession } from "@/features/session/session-context";
 import { can } from "@/lib/authorization/engine";
+import { ConnectedRequests, ConnectedReports } from "@/components/backend-demo/connected-workspaces";
 import { isDeferredModule } from "@/lib/navigation";
 import { WorkspaceHeader } from "@/features/employee/workspace-frame";
 import { SelfAttendanceWorkspace } from "@/features/employee/self-attendance-workspace";
@@ -23,7 +24,7 @@ import { ExpenseReviewWorkspace } from "@/features/hr/operations-workspaces";
 import { AuditWorkspace } from "@/features/admin/access-workspaces";
 import { AdminOverviewWorkspace, CatalogsWorkspace, EmailDlpWorkspace, IntegrationsWorkspace, NotificationConfigWorkspace } from "@/features/admin/system-workspaces";
 import { BranchWorkspace } from "@/features/admin/branch-workspace";
-import { AiStatusWorkspace } from "@/features/admin/ai-status-workspace";
+import { WorkflowDesigner } from "@/components/workflow-designer/workflow-designer";
 import { IamWorkspace } from "@/features/admin/iam/iam-workspace";
 import { HrCommandWorkspace } from "@/features/hr/hr-command-workspace";
 import { HrPeopleWorkspace } from "@/features/hr/hr-people-core";
@@ -56,21 +57,31 @@ const moduleCopy: Record<string, { eyebrow: string; title: string; description: 
   timesheets: { eyebrow: "VẬN HÀNH", title: "Bảng công tháng", description: "Đối soát và chốt snapshot để xuất CSV nội bộ.", action: "Kiểm tra ngoại lệ" },
   reports: { eyebrow: "BÁO CÁO", title: "People analytics", description: "Báo cáo nhân sự theo đúng phạm vi được ủy quyền." },
   "misa-sync": { eyebrow: "DỮ LIỆU NỘI BỘ", title: "CSV công nội bộ", description: "MISA chưa triển khai; chỉ tải dữ liệu từ snapshot đã chốt.", action: "Mở bảng công" },
-  "ai-cv": { eyebrow: "AI · DECISION SUPPORT", title: "AI CV Intelligence", description: "Phân tích CV có bằng chứng, khoảng trống và câu hỏi xác minh.", action: "Phân tích CV" },
+  "ai-cv": { eyebrow: "TUYỂN DỤNG", title: "Tuyển dụng & CV", description: "Hồ sơ ứng viên và đánh giá thủ công của HR.", action: "Tiếp nhận ứng viên" },
   "admin-overview": { eyebrow: "HỆ THỐNG", title: "Tình trạng vận hành", description: "Sức khỏe dịch vụ, tài khoản và cảnh báo bảo mật." },
   accounts: { eyebrow: "QUẢN TRỊ TRUY CẬP", title: "Tài khoản người dùng", description: "Danh tính, trạng thái, MFA và quyền hiệu lực.", action: "Thêm tài khoản" },
   permissions: { eyebrow: "QUẢN TRỊ TRUY CẬP", title: "Quyền & phạm vi", description: "Template, override, delegation và quy trình hai người duyệt.", action: "Tạo mẫu quyền" },
   integrations: { eyebrow: "HỆ THỐNG", title: "Tích hợp", description: "SMTP, FCM, thiết bị chấm công và kết nối doanh nghiệp." },
   audit: { eyebrow: "BẢO MẬT", title: "Nhật ký & cảnh báo", description: "Mọi thay đổi nhạy cảm đều có nguồn, lý do và người phê duyệt." },
-  "ai-governance": { eyebrow: "AI GOVERNANCE", title: "Mô hình & chính sách AI", description: "Phiên bản, ngưỡng tin cậy, retention và lịch sử thay đổi.", action: "Cấu hình chính sách" },
+  "ai-governance": { eyebrow: "AI GOVERNANCE", title: "AI thiết kế quy trình", description: "Soạn bản nháp từ mô tả tiếng Việt, xem lại và lưu demo." },
   notifications: { eyebrow: "CẬP NHẬT", title: "Trung tâm thông báo", description: "Phê duyệt, hợp đồng, chấm công và thông báo hệ thống." },
 };
 
-export function ModuleWorkspace({ moduleId, onHome, onNavigate }: { moduleId: string; onHome: () => void; onNavigate: (id: string) => void }) {
-  const { session, fieldVisibility } = useSession();
+const deferredCopy: Record<string, { title: string; detail: string }> = {
+  performance: { title: "Đánh giá hiệu suất", detail: "Bản trình diễn này chưa mở mục tiêu và kỳ đánh giá dùng chung." },
+  payslip: { title: "Phiếu lương", detail: "Chưa có nguồn phiếu lương cho tài khoản này. HR hiện có thể xuất CSV công nội bộ từ kỳ đã chốt." },
+  "expense-review": { title: "Duyệt chi phí", detail: "Danh sách bồi hoàn và xử lý chi phí chưa nối vào luồng dùng chung." },
+  catalogs: { title: "Danh mục hệ thống", detail: "Danh mục cấu hình chưa mở trong phiên bản nghiệp vụ hiện tại." },
+  "email-dlp": { title: "Email và DLP", detail: "Email nội bộ đang hoạt động. Cấu hình kiểm soát thất thoát dữ liệu chưa được mở." },
+  "notification-config": { title: "Hạ tầng thông báo", detail: "Tài khoản có thể xem thông báo trong ứng dụng. Cấu hình kênh gửi chưa được mở." },
+};
+
+export function ModuleWorkspace({ moduleId, onHome, onNavigate, renderTitle, mobileDemo = false }: { moduleId: string; onHome: () => void; onNavigate: (id: string) => void; renderTitle?: (action?: React.ReactNode) => React.ReactNode; mobileDemo?: boolean }) {
+  const { session, fieldVisibility, backendUser } = useSession();
   const isAccessWorkspace = moduleId.startsWith("access/");
   const hrModuleId = moduleId.split("/")[0];
-  const resolvedModuleId = isAccessWorkspace
+  const isAttendanceRecords = hrModuleId === "attendance-records" || moduleId.startsWith("attendance/");
+  const resolvedModuleId = hrModuleId === "recruitment" ? "ai-cv" : isAccessWorkspace
     ? "accounts"
     : moduleId.startsWith("hr-probation") || moduleId.startsWith("team-probation")
     ? "probation"
@@ -78,7 +89,7 @@ export function ModuleWorkspace({ moduleId, onHome, onNavigate }: { moduleId: st
     ? hrModuleId
     : moduleId === "schedule"
     ? "attendance"
-    : moduleId.startsWith("attendance/")
+    : isAttendanceRecords
     ? "attendance"
     : moduleId.startsWith("approvals/") || moduleId === "wfh" || moduleId === "leave" || moduleId === "expenses"
       ? "approvals"
@@ -87,9 +98,17 @@ export function ModuleWorkspace({ moduleId, onHome, onNavigate }: { moduleId: st
       : moduleId;
   const copy = moduleCopy[resolvedModuleId] ?? { eyebrow: "oHRiise", title: "Không gian làm việc", description: "Module đang được xây dựng." };
   const permission = session.permissions.find((item) => item.resource === resolvedModuleId);
+  const accessSection = isAccessWorkspace ? moduleId.split("/")[1] : "";
+  const assignedAccess = !moduleId.endsWith("/new") && (accessSection === "reviews" && session.governance?.reviews || accessSection === "delegation" && session.governance?.delegations);
 
-  if (isDeferredModule(moduleId) || isDeferredModule(resolvedModuleId)) {
-    return <div className="page-stack"><WorkspaceHeader title="Chức năng chưa mở trong demo lõi" description="Luồng này còn dùng dữ liệu minh họa riêng hoặc chưa có tích hợp thực. Các nghiệp vụ HRM đang hoạt động vẫn truy cập được từ menu chính." action={<button className="secondary-button" onClick={onHome}><ArrowLeft size={15} /> Về trang chính</button>} /></div>;
+  if (assignedAccess && !can(session, "accounts")) return <IamWorkspace moduleId={moduleId} onNavigate={onNavigate} />;
+
+  if (moduleId === "workflow-designer" || moduleId === "ai-governance") return can(session, "workflow-designer") ? <WorkflowDesigner /> : <AccessDenied onHome={onHome} />;
+
+  const deferredId = moduleId.split("/")[0];
+  if (isDeferredModule(deferredId) || isDeferredModule(resolvedModuleId)) {
+    const feature = deferredCopy[deferredId] ?? deferredCopy[resolvedModuleId];
+    return <section className="panel workspace-unavailable"><span className="workspace-title-icon"><Workflow size={20} aria-hidden="true" /></span><h2>{feature.title}</h2><p>{feature.detail}</p><button className="secondary-button" onClick={onHome}><ArrowLeft size={15} /> Về tổng quan</button></section>;
   }
 
   if (!permission || !can(session, resolvedModuleId)) {
@@ -97,6 +116,11 @@ export function ModuleWorkspace({ moduleId, onHome, onNavigate }: { moduleId: st
   }
   if (moduleId.startsWith("team-probation") && (!permission.sources.includes("relationship") || !["team", "department"].includes(session.effectiveScope))) return <AccessDenied onHome={onHome} />;
   if (moduleId.startsWith("hr-probation") && (!permission.sources.includes("template") || !["department", "branch", "company"].includes(session.effectiveScope))) return <AccessDenied onHome={onHome} />;
+
+  if (backendUser && resolvedModuleId === "ai-wfh" && (mobileDemo || moduleId === "ai-wfh")) {
+    return <ConnectedRequests key={moduleId} initialRequestId={/^ai-wfh\/(WFH-[^/]+)$/.exec(moduleId)?.[1]} mobileDemo={mobileDemo} />;
+  }
+  if (backendUser && resolvedModuleId === "reports") return <ConnectedReports />;
 
   if (isAccessWorkspace) return <IamWorkspace moduleId={moduleId} onNavigate={onNavigate} />;
 
@@ -108,24 +132,23 @@ export function ModuleWorkspace({ moduleId, onHome, onNavigate }: { moduleId: st
   if (resolvedModuleId === "hr-leave") return <LeaveWorkspace key={moduleId} moduleId={moduleId} onNavigate={onNavigate} hrView />;
   if (resolvedModuleId === "hr-contracts") return <HrContractsCore moduleId={moduleId} onNavigate={onNavigate} />;
   if (resolvedModuleId === "onboarding" || resolvedModuleId === "offboarding") return <HrCaseWorkspace kind={resolvedModuleId} moduleId={moduleId} onNavigate={onNavigate} />;
-  if (resolvedModuleId === "probation") return <ProbationWorkspace moduleId={moduleId} onNavigate={onNavigate} hrView={moduleId.startsWith("hr-")} />;
+  if (resolvedModuleId === "probation") return <ProbationWorkspace moduleId={moduleId} onNavigate={onNavigate} hrView={moduleId.startsWith("hr-")} renderTitle={renderTitle} />;
   if (resolvedModuleId === "hr-assets") return <HrAssetsWorkspace moduleId={moduleId} onNavigate={onNavigate} />;
   if (resolvedModuleId === "hr-policies") return <HrPolicyWorkspace moduleId={moduleId} onNavigate={onNavigate} />;
-  if (resolvedModuleId === "ai-cv") return <HrRecruitmentWorkspace moduleId={moduleId} onNavigate={onNavigate} />;
+  if (resolvedModuleId === "ai-cv") return <HrRecruitmentWorkspace moduleId={moduleId.replace(/^recruitment/, "ai-cv")} onNavigate={(id) => onNavigate(id.replace(/^ai-cv/, "recruitment"))} />;
   if (resolvedModuleId === "reports") return <HrAnalyticsWorkspace onNavigate={onNavigate} />;
 
   if (resolvedModuleId === "profile") return <ProfileWorkspace />;
   if (moduleId === "schedule") return <SelfAttendanceWorkspace key={moduleId} mode="schedule" onNavigate={onNavigate} />;
-  if (resolvedModuleId === "attendance") return <SelfAttendanceWorkspace key={moduleId} mode="attendance" initialRecordId={moduleId.split("/")[1]} onNavigate={onNavigate} />;
-  if (moduleId === "email") return <EmailWorkspace key={session.id} />;
+  if (resolvedModuleId === "attendance") return <SelfAttendanceWorkspace key={moduleId} mode={isAttendanceRecords ? "records" : "attendance"} initialRecordId={moduleId.split("/")[1]} onNavigate={onNavigate} />;
+  if (moduleId === "email") return <EmailWorkspace key={session.id} mobileDemo={mobileDemo} />;
   if (moduleId === "contracts") return <ContractWorkspace />;
   if (moduleId === "offboarding-status") return <OffboardingStatusWorkspace />;
   if (moduleId === "payslip") return <PayslipWorkspace />;
   if (moduleId === "performance") return <PerformanceWorkspace />;
   if (moduleId === "notifications") return <NotificationsWorkspace onNavigate={onNavigate} />;
   if (moduleId === "team") return <TeamOverviewWorkspace onNavigate={onNavigate} />;
-  if (moduleId === "leave" || moduleId.startsWith("approvals/leave")) return <LeaveWorkspace key={moduleId} moduleId={moduleId} onNavigate={onNavigate} />;
-  if (resolvedModuleId === "approvals") return <ApprovalMiniappWorkspace key={moduleId} initialTemplate={moduleId.split("/")[1]} initialRequestId={moduleId.split("/")[2]} onNavigate={onNavigate} />;
+  if (resolvedModuleId === "approvals") return <ApprovalMiniappWorkspace key={moduleId} moduleId={moduleId} onNavigate={onNavigate} remoteOnly={mobileDemo} />;
   if (moduleId === "team-calendar") return <TeamCalendarWorkspace onNavigate={onNavigate} />;
   if (resolvedModuleId === "ai-wfh") return <WfhWorkspace moduleId={moduleId} onNavigate={onNavigate} />;
   if (moduleId === "organization") return <OrganizationWorkspace onNavigate={onNavigate} />;
@@ -137,7 +160,6 @@ export function ModuleWorkspace({ moduleId, onHome, onNavigate }: { moduleId: st
   if (moduleId === "notification-config") return <NotificationConfigWorkspace />;
   if (moduleId === "integrations") return <IntegrationsWorkspace />;
   if (moduleId === "audit") return <AuditWorkspace />;
-  if (moduleId === "ai-governance") return <AiStatusWorkspace />;
 
   return (
     <div className="page-stack">

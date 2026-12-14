@@ -24,7 +24,7 @@ export const initialCommunicationStore: CommunicationStore = { version: 1, annou
 ] };
 
 export function mailAccount(session: EffectiveSession, employees: HrEmployee[]): MailAccount {
-  const employee = employees.find((item) => item.id === personaEmployeeIds[session.id]);
+  const employee = employees.find((item) => item.id === (session.employeeId ?? personaEmployeeIds[session.id]));
   if (employee) return { key: employee.id, name: employee.name, address: employee.email.toLowerCase(), initials: employee.initials };
   return { key: `persona:${session.id}`, name: session.label, address: `${session.id}@demo.ohriise.vn`, initials: session.shortLabel };
 }

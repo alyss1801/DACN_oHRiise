@@ -52,7 +52,7 @@ export function departmentWouldCycle(departments: OrgDepartment[], departmentId:
   return false;
 }
 
-function record(state: HrState, organization: HrState["organization"], employees: HrEmployee[], change: Omit<OrgChange, "id" | "at" | "actor">, session: EffectiveSession): OrganizationResult {
+function record(state: HrState, organization: HrState["organization"], employees: HrEmployee[], change: Omit<OrgChange, "id" | "at" | "actor">, session: EffectiveSession, businessDate = hrToday()): OrganizationResult {
   const at = new Date().toISOString();
   const logged: OrgChange = { ...change, id: uid("ORG"), at, actor: session.label };
   return { ok: true, id: change.entityId, state: {
@@ -63,9 +63,9 @@ function record(state: HrState, organization: HrState["organization"], employees
   } };
 }
 
-function validEffectiveDate(date: string) { return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= hrToday(); }
+function validEffectiveDate(date: string, businessDate: string) { return /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= businessDate; }
 
-export function applyOrganizationCommand(state: HrState, command: OrganizationCommand, session: EffectiveSession): OrganizationResult {
+export function applyOrganizationCommand(state: HrState, command: OrganizationCommand, session: EffectiveSession, businessDate = hrToday()): OrganizationResult {
   if (!can(session, "organization", "edit")) return failure("Bạn không có quyền quản trị cơ cấu tổ chức.");
   const organization = state.organization;
   const departments = organization.departments;
@@ -79,7 +79,7 @@ export function applyOrganizationCommand(state: HrState, command: OrganizationCo
     if (!value.name || !/^[A-Z0-9-]{2,20}$/.test(value.code)) return failure("Cần tên và mã phòng ban 2–20 ký tự (chữ in hoa, số hoặc dấu gạch ngang).");
     if (departments.some((item) => item.id !== command.id && item.code === value.code)) return failure("Mã phòng ban đã tồn tại.");
     if (departments.some((item) => item.id !== command.id && item.branch === value.branch && item.name.toLocaleLowerCase("vi") === value.name.toLocaleLowerCase("vi"))) return failure("Tên phòng ban đã tồn tại trong chi nhánh này.");
-    if (!validEffectiveDate(value.effectiveAt)) return failure("Ngày hiệu lực phải là hôm nay hoặc trước đó trong demo.");
+    if (!validEffectiveDate(value.effectiveAt, businessDate)) return failure("Ngày hiệu lực phải là hôm nay hoặc trước đó trong demo.");
     const parent = value.parentId ? departments.find((item) => item.id === value.parentId) : undefined;
     if (value.parentId && (!parent || parent.status !== "active" || parent.branch !== value.branch)) return failure("Đơn vị cấp trên phải hoạt động và cùng chi nhánh.");
     if (command.id && departmentWouldCycle(departments, command.id, value.parentId)) return failure("Không thể tạo quan hệ cha–con vòng lặp.");
@@ -97,7 +97,7 @@ export function applyOrganizationCommand(state: HrState, command: OrganizationCo
     const target = departments.find((item) => item.id === command.id);
     if (!target || !canEditBranch(session, target.branch)) return failure("Không tìm thấy phòng ban trong phạm vi quản trị.");
     if (target.status !== "active") return failure("Phòng ban đã ngừng hoạt động.");
-    if (!validEffectiveDate(command.effectiveAt)) return failure("Ngày hiệu lực phải là hôm nay hoặc trước đó trong demo.");
+    if (!validEffectiveDate(command.effectiveAt, businessDate)) return failure("Ngày hiệu lực phải là hôm nay hoặc trước đó trong demo.");
     const blockers = [departmentPeople(state, target).length && "còn nhân sự", teams.some((item) => item.departmentId === target.id && item.status === "active") && "còn Team", departments.some((item) => item.parentId === target.id && item.status === "active") && "còn đơn vị con"].filter(Boolean);
     if (blockers.length) return failure(`Chưa thể ngừng hoạt động: ${blockers.join(", ")}. Hãy xử lý dữ liệu phụ thuộc trước.`);
     return record(state, { ...organization, departments: departments.map((item) => item.id === target.id ? { ...item, status: "inactive" } : item) }, state.employees, { kind: "department.deactivated", entityId: target.id, branch: target.branch, effectiveAt: command.effectiveAt, summary: `Ngừng hoạt động phòng ban ${target.name}.` }, session);
@@ -112,7 +112,7 @@ export function applyOrganizationCommand(state: HrState, command: OrganizationCo
     if (!department || department.status !== "active" || !canEditBranch(session, department.branch) || oldDepartment && !canEditBranch(session, oldDepartment.branch)) return failure("Phòng ban chủ quản không hợp lệ hoặc ngoài phạm vi.");
     if (!value.name || !/^[A-Z0-9-]{2,24}$/.test(value.code)) return failure("Cần tên và mã Team 2–24 ký tự (chữ in hoa, số hoặc dấu gạch ngang).");
     if (teams.some((item) => item.id !== command.id && item.code === value.code)) return failure("Mã Team đã tồn tại.");
-    if (!validEffectiveDate(value.startsAt)) return failure("Ngày bắt đầu Team phải là hôm nay hoặc trước đó trong demo.");
+    if (!validEffectiveDate(value.startsAt, businessDate)) return failure("Ngày bắt đầu Team phải là hôm nay hoặc trước đó trong demo.");
     if (value.endsAt && value.endsAt < value.startsAt) return failure("Ngày kết thúc không thể trước ngày bắt đầu.");
     if (value.leadId && !managerIsEligible(state, value.leadId, department.branch)) return failure("Team Lead phải đang hoạt động, cùng chi nhánh chủ quản và có vai trò quản lý phù hợp.");
     if (!previous && value.status === "closed") return failure("Team mới phải bắt đầu ở trạng thái hoạt động.");
@@ -143,7 +143,7 @@ export function applyOrganizationCommand(state: HrState, command: OrganizationCo
     });
     const employees = state.employees.map((item) => item.id === person.id ? { ...item, primaryTeamId: command.action === "remove" && item.primaryTeamId === team.id ? undefined : command.action === "add-primary" ? team.id : item.primaryTeamId } : item);
     const summary = command.action === "remove" ? `Loại ${person.name} khỏi Team ${team.name}.` : `Gán ${person.name} vào Team ${team.name}${command.action === "add-primary" ? " (Team chính)" : " (tham gia bổ sung)"}.`;
-    return record(state, { ...organization, teams: nextTeams }, employees, { kind: "team.member", entityId: team.id, branch: department.branch, effectiveAt: hrToday(), employeeIds: [person.id], summary }, session);
+    return record(state, { ...organization, teams: nextTeams }, employees, { kind: "team.member", entityId: team.id, branch: department.branch, effectiveAt: businessDate, employeeIds: [person.id], summary }, session);
   }
 
   const target = departments.find((item) => item.id === command.departmentId);
@@ -152,7 +152,7 @@ export function applyOrganizationCommand(state: HrState, command: OrganizationCo
   if (command.teamId && (!team || team.status !== "active")) return failure("Team đích không hoạt động.");
   if (!command.employeeIds.length || new Set(command.employeeIds).size !== command.employeeIds.length) return failure("Hãy chọn ít nhất một nhân sự hợp lệ.");
   if (!clean(command.reason) || clean(command.reason).length < 8) return failure("Lý do điều chuyển cần ít nhất 8 ký tự.");
-  if (!validEffectiveDate(command.effectiveAt)) return failure("Ngày hiệu lực phải là hôm nay hoặc trước đó trong demo.");
+  if (!validEffectiveDate(command.effectiveAt, businessDate)) return failure("Ngày hiệu lực phải là hôm nay hoặc trước đó trong demo.");
   const selected = command.employeeIds.map((id) => state.employees.find((item) => item.id === id));
   if (selected.some((item) => !item || item.status === "inactive" || !canEditBranch(session, item.branch))) return failure("Có nhân sự ngoài phạm vi hoặc đã ngừng hoạt động.");
   if (command.managerId && (!managerIsEligible(state, command.managerId, target.branch) || selected.some((item) => item && managerWouldCycle(state.employees, item.id, command.managerId)))) return failure("Quản lý mới không đủ điều kiện hoặc tạo vòng lặp tuyến báo cáo.");

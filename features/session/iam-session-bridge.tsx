@@ -8,7 +8,7 @@ import type { PersonaId } from "@/lib/authorization/types";
 import { useSession } from "./session-context";
 
 export function IamSessionBridge() {
-  const { personas, setAccessProfiles } = useSession();
+  const { personas, setAccessProfiles, backendUser } = useSession();
   const { accounts, effectivePermissions } = useIam();
   const profiles = useMemo(() => Object.fromEntries(personas.flatMap((persona) => {
     const account = accounts.find((item) => item.employeeId === personaEmployeeIds[persona.id]);
@@ -22,6 +22,6 @@ export function IamSessionBridge() {
       allowedCodes: effectivePermissions(account).filter((permission) => permission.allowed).map((permission) => permission.code),
     }]] : [];
   })) as Partial<Record<PersonaId, AdminAccessProfile>>, [accounts, effectivePermissions, personas]);
-  useEffect(() => { setAccessProfiles(profiles); }, [profiles, setAccessProfiles]);
+  useEffect(() => { if (!backendUser) setAccessProfiles(profiles); }, [profiles, setAccessProfiles, backendUser]);
   return null;
 }

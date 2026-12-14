@@ -1,5 +1,6 @@
 import { buildEffectiveSession } from "./engine";
 import type { Action, EffectiveSession, PermissionGrant, PersonaId, ScopeType } from "./types";
+import { personas } from "./personas";
 
 export type AdminAccessProfile = {
   employeeId: string;
@@ -11,7 +12,8 @@ export type AdminAccessProfile = {
   allowedCodes: string[];
 };
 
-const moduleCodes: Record<string, string> = {
+export const moduleCodes: Record<string, string> = {
+  "workflow-designer": "workflow.design",
   team: "team.manage", "team-calendar": "team.manage", probation: "hr.probation.manage",
   "hr-command": "hr.command.view", employees: "hr.employee.manage", onboarding: "hr.onboarding.manage",
   "hr-contracts": "hr.contract.manage", organization: "hr.organization.manage", offboarding: "hr.offboarding.manage",
@@ -21,7 +23,7 @@ const moduleCodes: Record<string, string> = {
   "admin-overview": "admin.accounts.manage", accounts: "admin.accounts.manage", permissions: "admin.permissions.assign",
   "access-reviews": "admin.permissions.assign", delegation: "admin.permissions.assign", "branches-gps": "admin.system.configure",
   catalogs: "admin.system.configure", "email-dlp": "admin.system.configure", "notification-config": "admin.system.configure",
-  audit: "admin.system.configure", "ai-governance": "admin.system.configure", integrations: "integration.configure",
+  audit: "admin.system.configure", "ai-governance": "workflow.design", integrations: "integration.configure",
 };
 
 function requiredCode(id: PersonaId, grant: PermissionGrant, action: Action): string | null {
@@ -41,5 +43,13 @@ export function applyAdminAccess(base: EffectiveSession, profile?: AdminAccessPr
     const actions = grant.actions.filter((action) => { const code = requiredCode(base.id, grant, action); return code === null || allowed.has(code); });
     return actions.length ? [{ ...grant, actions, scope: grant.source === "base" ? grant.scope : profile.scope }] : [];
   });
+  // A feature can be granted independently of the account's presentation role.
+  for (const [resource, code] of Object.entries(moduleCodes)) {
+    if (!allowed.has(code) || grants.some((grant) => grant.resource === resource)) continue;
+    const known = personas.flatMap((persona) => persona.grants).find((grant) => grant.resource === resource);
+    const candidate: PermissionGrant = { resource, actions: known?.actions ?? ["view"], scope: profile.scope, source: "override" };
+    candidate.actions = candidate.actions.filter((action) => { const required = requiredCode(base.id, candidate, action); return required === null || allowed.has(required); });
+    grants.push(candidate);
+  }
   return buildEffectiveSession({ ...base, branch: profile.scope === "branch" ? profile.target ?? profile.branch : profile.branch, department: profile.scope === "department" ? profile.target ?? profile.department : profile.department, grants, scopeConstraints: [profile.scope], scopeTarget: profile.target });
 }

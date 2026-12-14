@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
+import { SemanticIcon, type IconTone } from "@/components/semantic-icon";
 import { useDemoData, type BusinessRequestType } from "@/features/demo/demo-data-context";
 import { FormField, StatusPill, WorkflowDialog, WorkspaceHeader } from "@/features/employee/workspace-frame";
 import { useSession } from "@/features/session/session-context";
@@ -31,14 +32,14 @@ type RequestTemplate = {
   type: BusinessRequestType;
   prefix: string;
   icon: LucideIcon;
-  tone: string;
+  tone: IconTone;
 };
 
 const requestTemplates: RequestTemplate[] = [
-  { id: "adjustment", label: "Điều chỉnh Clock-in/out", description: "Bổ sung hoặc sửa thời gian điểm danh", category: "attendance", type: "Điều chỉnh chấm công", prefix: "ATT-2026", icon: FileClock, tone: "violet" },
-  { id: "expense", label: "Xin chi tiền", description: "Đề nghị thanh toán chi phí công việc", category: "finance", type: "Chi phí", prefix: "EXP-2026", icon: Banknote, tone: "pink" },
-  { id: "wfh", label: "Đơn WFH", description: "Đăng ký làm việc từ xa", category: "timeoff", type: "WFH", prefix: "WFH-2026", icon: Laptop2, tone: "cyan" },
-  { id: "leave", label: "Đơn nghỉ phép", description: "Nghỉ phép năm, nghỉ bệnh hoặc nghỉ khác", category: "timeoff", type: "Nghỉ phép", prefix: "LV-2026", icon: CalendarDays, tone: "blue" },
+  { id: "adjustment", label: "Điều chỉnh Clock-in/out", description: "Bổ sung hoặc sửa thời gian điểm danh", category: "attendance", type: "Điều chỉnh chấm công", prefix: "ATT-2026", icon: FileClock, tone: "emerald" },
+  { id: "expense", label: "Xin chi tiền", description: "Đề nghị thanh toán chi phí công việc", category: "finance", type: "Chi phí", prefix: "EXP-2026", icon: Banknote, tone: "amber" },
+  { id: "wfh", label: "Đơn WFH", description: "Đăng ký làm việc từ xa", category: "timeoff", type: "WFH", prefix: "WFH-2026", icon: Laptop2, tone: "blue" },
+  { id: "leave", label: "Đơn nghỉ phép", description: "Nghỉ phép năm, nghỉ bệnh hoặc nghỉ khác", category: "timeoff", type: "Nghỉ phép", prefix: "LV-2026", icon: CalendarDays, tone: "rose" },
 ];
 
 export function ApprovalCenterWorkspace() {
@@ -102,7 +103,7 @@ export function ApprovalCenterWorkspace() {
 
   return <div className="page-stack approval-center-workspace">
     <WorkspaceHeader title="Phê duyệt" subtitle={`${centerRequests.filter((item) => item.status === "pending").length} yêu cầu đang chờ · ${canApprove ? "Phạm vi đội ngũ" : "Yêu cầu của tôi"}`} />
-    <nav className="approval-top-tabs"><button className={view === "create" ? "is-active" : ""} onClick={() => setView("create")}>Gửi yêu cầu</button><button className={view === "center" ? "is-active" : ""} onClick={() => setView("center")}>Trung tâm phê duyệt <b>{centerRequests.filter((item) => item.status === "pending").length}</b></button></nav>
+    <nav className="segment-control approval-top-tabs"><button className={view === "create" ? "is-active" : ""} onClick={() => setView("create")}>Gửi yêu cầu</button><button className={view === "center" ? "is-active" : ""} onClick={() => setView("center")}>Trung tâm phê duyệt <b>{centerRequests.filter((item) => item.status === "pending").length}</b></button></nav>
     {view === "create" ? <RequestCatalog query={query} setQuery={setQuery} category={category} setCategory={setCategory} visibleTemplates={visibleTemplates} openRequest={openRequest} /> : <ApprovalCenter requests={centerRequests} selected={selected} selectedId={selectedId} setSelectedId={setSelectedId} canApprove={canApprove} setDecision={setDecision} />}
 
     <WorkflowDialog open={template !== null} onOpenChange={(open) => !open && setTemplate(null)} title={template?.label ?? "Gửi yêu cầu"} description="Yêu cầu sẽ được chuyển đến người phê duyệt theo đúng phạm vi." footer={<><button className="secondary-button" onClick={() => setTemplate(null)}>Hủy</button><button className="primary-button" onClick={submitRequest}><Send size={15} strokeWidth={1.5} /> Gửi yêu cầu</button></>}>
@@ -114,12 +115,11 @@ export function ApprovalCenterWorkspace() {
 }
 
 function RequestCatalog({ query, setQuery, category, setCategory, visibleTemplates, openRequest }: { query: string; setQuery: (value: string) => void; category: RequestCategory; setCategory: (value: RequestCategory) => void; visibleTemplates: RequestTemplate[]; openRequest: (item: RequestTemplate) => void }) {
-  return <section className="request-catalog"><div className="approval-search"><Search size={17} strokeWidth={1.5} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm loại yêu cầu..." /></div><div className="request-suggestions"><h2>Đề xuất</h2><div>{requestTemplates.slice(0, 2).map((item) => <RequestTile key={item.id} item={item} onClick={() => openRequest(item)} />)}</div></div><div className="request-library panel"><aside><span>Tất cả yêu cầu</span>{[{ id: "all", label: "Tất cả" }, { id: "attendance", label: "Điểm danh" }, { id: "finance", label: "Tài chính" }, { id: "timeoff", label: "WFH & nghỉ phép" }].map((item) => <button className={category === item.id ? "is-active" : ""} key={item.id} onClick={() => setCategory(item.id as RequestCategory)}>{item.label}</button>)}</aside><div className="request-library-content"><header><div><span className="eyebrow">REQUEST CATALOG</span><h2>{category === "all" ? "Tất cả yêu cầu" : category === "attendance" ? "Điểm danh" : category === "finance" ? "Tài chính" : "WFH & nghỉ phép"}</h2></div><span>{visibleTemplates.length} biểu mẫu</span></header><div className="request-tile-grid">{visibleTemplates.map((item) => <RequestTile key={item.id} item={item} onClick={() => openRequest(item)} />)}</div></div></div></section>;
+  return <section className="request-catalog"><div className="approval-search"><Search size={17} strokeWidth={1.5} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm loại yêu cầu..." /></div><div className="request-suggestions"><h2>Đề xuất</h2><div>{requestTemplates.slice(0, 2).map((item) => <RequestTile key={item.id} item={item} onClick={() => openRequest(item)} />)}</div></div><div className="request-library"><aside><span>Tất cả yêu cầu</span>{[{ id: "all", label: "Tất cả" }, { id: "attendance", label: "Điểm danh" }, { id: "finance", label: "Tài chính" }, { id: "timeoff", label: "WFH & nghỉ phép" }].map((item) => <button className={category === item.id ? "is-active" : ""} key={item.id} onClick={() => setCategory(item.id as RequestCategory)}>{item.label}</button>)}</aside><div className="request-library-content"><header><div><span className="eyebrow">REQUEST CATALOG</span><h2>{category === "all" ? "Tất cả yêu cầu" : category === "attendance" ? "Điểm danh" : category === "finance" ? "Tài chính" : "WFH & nghỉ phép"}</h2></div><span>{visibleTemplates.length} biểu mẫu</span></header><div className="request-tile-grid">{visibleTemplates.map((item) => <RequestTile key={item.id} item={item} onClick={() => openRequest(item)} />)}</div></div></div></section>;
 }
 
 function RequestTile({ item, onClick }: { item: RequestTemplate; onClick: () => void }) {
-  const Icon = item.icon;
-  return <button className="request-tile" onClick={onClick}><span className={item.tone}><Icon size={20} strokeWidth={1.6} /></span><div><strong>{item.label}</strong><small>{item.description}</small></div><ChevronRight size={16} strokeWidth={1.5} /></button>;
+  return <button className="request-tile" onClick={onClick}><SemanticIcon icon={item.icon} tone={item.tone} /><div><strong>{item.label}</strong><small>{item.description}</small></div><ChevronRight size={16} strokeWidth={1.5} /></button>;
 }
 
 function ApprovalCenter({ requests, selected, selectedId, setSelectedId, canApprove, setDecision }: { requests: ReturnType<typeof useDemoData>["requests"]; selected: ReturnType<typeof useDemoData>["requests"][number] | undefined; selectedId: string; setSelectedId: (id: string) => void; canApprove: boolean; setDecision: (value: "approve" | "reject" | "clarify") => void }) {

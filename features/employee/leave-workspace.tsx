@@ -91,7 +91,7 @@ export function LeaveWorkspace() {
           </button>
         }
       />
-      <nav className="module-tabs" aria-label="Chức năng nghỉ phép">{[["overview","Tổng quan"],["requests","Đơn của tôi"],["calendar","Lịch nghỉ"],["policy","Chính sách phép"]].map(([id,label]) => <button className={activeTab === id ? "is-active" : ""} key={id} onClick={() => { setActiveTab(id); if (id === "policy") setPolicyOpen(true); else window.requestAnimationFrame(() => document.getElementById(id === "requests" ? "leave-requests" : id === "calendar" ? "leave-calendar" : "leave-overview")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>{label}</button>)}</nav>
+      <nav className="segment-control module-tabs" aria-label="Chức năng nghỉ phép">{[["overview","Tổng quan"],["requests","Đơn của tôi"],["calendar","Lịch nghỉ"],["policy","Chính sách phép"]].map(([id,label]) => <button className={activeTab === id ? "is-active" : ""} key={id} onClick={() => { setActiveTab(id); if (id === "policy") setPolicyOpen(true); else window.requestAnimationFrame(() => document.getElementById(id === "requests" ? "leave-requests" : id === "calendar" ? "leave-calendar" : "leave-overview")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>{label}</button>)}</nav>
       <section className="leave-overview-grid" id="leave-overview">
         <article className="panel leave-balance-main">
           <div>

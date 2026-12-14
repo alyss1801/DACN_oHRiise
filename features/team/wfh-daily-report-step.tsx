@@ -58,7 +58,7 @@ export function WfhDailyReportStep() {
         <div className="daily-submit-row">
           <details className="report-rights-note">
             <summary><Info size={15} strokeWidth={1.5} /> AI không tham gia khi bạn soạn báo cáo</summary>
-            <p>Sau khi gửi, AI chỉ đối chiếu báo cáo với nhiều nguồn tín hiệu. Thiếu screenshot hoặc tín hiệu màn hình không được xem là kết luận vi phạm.</p>
+            <p>Sau khi gửi, báo cáo được chuyển cho người phụ trách đối soát theo quyền. Không thu thập ảnh màn hình hoặc chấm điểm tự động.</p>
           </details>
           {!submitted && <div className="wfh-report-actions"><button className="secondary-button" onClick={saveDraft}><Save size={15} strokeWidth={1.5} /> Lưu nháp</button><button className="primary-button" onClick={submitReport}><Send size={15} strokeWidth={1.5} /> Gửi Daily Report</button></div>}
         </div>

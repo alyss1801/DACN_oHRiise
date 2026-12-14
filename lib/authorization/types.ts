@@ -50,6 +50,7 @@ export type PersonaId =
   | "system-admin";
 
 export type PersonaDefinition = {
+  employeeId?: string;
   id: PersonaId;
   label: string;
   shortLabel: string;
@@ -75,4 +76,5 @@ export type EffectivePermission = {
 export type EffectiveSession = PersonaDefinition & {
   permissions: EffectivePermission[];
   effectiveScope: ScopeType;
+  governance?: { reviews: boolean; delegations: boolean };
 };

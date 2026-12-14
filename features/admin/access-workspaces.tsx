@@ -1,5 +1,7 @@
 "use client";
 
+import { useBackendSnapshot } from "@/components/use-backend-snapshot";
+
 import { useMemo, useState } from "react";
 import { AlertTriangle, Check, CheckCircle2, Clock3, Download, Eye, KeyRound, LockKeyhole, Plus, Repeat2, Search, ShieldAlert, ShieldCheck, UserRoundCog, UsersRound, X } from "lucide-react";
 import { toast } from "sonner";
@@ -102,14 +104,38 @@ export function AccessReviewsWorkspace() {
   return <div className="page-stack"><WorkspaceHeader eyebrow="TWO-PERSON REVIEW" title="Rà soát truy cập" description="Thay đổi quyền nhạy cảm phải được một Admin khác phê duyệt." action={<button className="secondary-button" onClick={() => setReviewer((value) => value === "Admin A" ? "Admin B" : "Admin A")}><UsersRound size={15} strokeWidth={1.5} /> Đang xem với {reviewer}</button>} /><div className={`reviewer-banner ${reviewer === "Admin A" ? "blocked" : "ready"}`}><span>{reviewer === "Admin A" ? <ShieldAlert size={17} strokeWidth={1.5} /> : <ShieldCheck size={17} strokeWidth={1.5} />}</span><div><strong>{reviewer === "Admin A" ? "Bạn là người tạo các yêu cầu này" : "Bạn có thể thực hiện second-admin review"}</strong><p>{reviewer === "Admin A" ? "Không thể tự phê duyệt. Chuyển sang Admin B để tiếp tục." : "Quyết định sẽ cập nhật account và audit log dùng chung."}</p></div></div><section className="review-queue">{items.length ? items.map((review) => <article className="panel" key={review.id}><div className="review-head"><span className="mono">{review.id}</span><StatusPill tone={review.risk === "Cao" ? "danger" : "warning"}>Risk · {review.risk}</StatusPill></div><h3>{review.title}</h3><p>{review.account}</p><div className="review-meta"><span>Người yêu cầu</span><strong>{review.requester}</strong><span>Lý do</span><strong>{review.reason}</strong></div><div className="review-diff"><div><X size={13} strokeWidth={1.5} /><span>Hiện tại</span><strong>{review.current}</strong></div><div><Check size={13} strokeWidth={1.5} /><span>Đề xuất</span><strong>{review.proposed}</strong></div></div><div className="review-actions"><button className="secondary-button reject" disabled={reviewer === "Admin A"} onClick={() => decide(review.id, false)}>Từ chối</button><button className="primary-button" disabled={reviewer === "Admin A"} onClick={() => decide(review.id, true)}>Phê duyệt</button></div></article>) : <div className="panel compact-empty"><CheckCircle2 size={24} strokeWidth={1.5} /><strong>Không còn yêu cầu chờ duyệt</strong><p>Mọi thay đổi nhạy cảm đã được xử lý và ghi audit.</p></div>}</section></div>;
 }
 
+const auditResults: Record<AuditEvent["result"], string> = {
+  success: "Thành công", reviewed: "Đã rà soát", pending: "Đang chờ", blocked: "Đã chặn", rejected: "Đã từ chối",
+};
+const auditActions: Record<string, string> = {
+  APPROVE_SENSITIVE_PERMISSION: "Duyệt quyền nhạy cảm",
+  REJECT_SENSITIVE_PERMISSION: "Từ chối quyền nhạy cảm",
+  REQUEST_PERMISSION_CHANGE: "Yêu cầu đổi quyền",
+  EXPORT_EMPLOYEE_LIST: "Xuất danh sách nhân sự",
+  READ_PROTECTED_MAILBOX: "Đọc hộp thư được bảo vệ",
+  LOGIN_FAILED: "Đăng nhập thất bại",
+  CREATE_ACCOUNT: "Tạo tài khoản",
+  CREATE_DELEGATION: "Tạo ủy quyền",
+  REVOKE_DELEGATION: "Thu hồi ủy quyền",
+  APPROVE_REQUEST: "Duyệt yêu cầu",
+  REJECT_REQUEST: "Từ chối yêu cầu",
+  APPLY_ATTENDANCE_ADJUSTMENT: "Áp dụng điều chỉnh công",
+  REJECT_ATTENDANCE_ADJUSTMENT: "Từ chối điều chỉnh công",
+  START_RESIGNATION_OFFBOARDING: "Bắt đầu bàn giao nghỉ việc",
+};
+
+const auditActionLabel = (action: string) => auditActions[action] ?? (/^[A-Z_]+$/.test(action) ? "Thao tác hệ thống" : action);
+
 export function AuditWorkspace() {
-  const { auditEvents } = useDemoData();
-  const [filter, setFilter] = useState("Tất cả");
+  const { auditEvents: localEvents } = useDemoData();
+  const backend = useBackendSnapshot<AuditEvent[]>("system/audit", []);
+  const auditEvents = backend.connected ? backend.snapshot : localEvents;
+  const [filter, setFilter] = useState("");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<AuditEvent | null>(null);
-  const visible = auditEvents.filter((event) => (filter === "Tất cả" || event.result === filter) && `${event.actor} ${event.action} ${event.target}`.toLowerCase().includes(query.toLowerCase()));
-  function exportLog() { const payload = JSON.stringify(visible, null, 2); const url = URL.createObjectURL(new Blob([payload], { type: "application/json" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "ohriise-audit-log.json"; anchor.click(); URL.revokeObjectURL(url); toast.success("Đã xuất audit log."); }
-  return <div className="page-stack"><WorkspaceHeader eyebrow="SECURITY AUDIT" title="Nhật ký & cảnh báo" description="Dấu vết dùng chung cho truy cập và thay đổi hệ thống." action={<button className="secondary-button" onClick={exportLog}><Download size={15} strokeWidth={1.5} /> Export signed log</button>} /><section className="audit-toolbar"><div>{["Tất cả", "pending", "blocked", "success", "rejected"].map((item) => <button className={filter === item ? "is-active" : ""} onClick={() => setFilter(item)} key={item}>{item}</button>)}</div><div className="compact-search"><Search size={14} strokeWidth={1.5} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Actor, action hoặc target..." /></div></section><section className="panel audit-list"><div className="audit-header"><span>Thời gian</span><span>Actor</span><span>Action</span><span>Target</span><span>Kết quả</span><span>Source</span></div>{visible.map((event) => <button key={event.id} onClick={() => setSelected(event)}><time>{event.time}<small>{event.date}</small></time><strong>{event.actor}</strong><code>{event.action}</code><span>{event.target}</span><StatusPill tone={event.result === "success" || event.result === "reviewed" ? "success" : event.result === "pending" ? "warning" : "danger"}>{event.result}</StatusPill><code>{event.source}</code></button>)}</section>{selected && <WorkflowDialog open onOpenChange={(open) => !open && setSelected(null)} title={selected.action} description={`${selected.actor} · ${selected.date} ${selected.time}`} footer={<button className="primary-button" onClick={() => setSelected(null)}>Đóng</button>}><div className="audit-detail"><span>Target</span><strong>{selected.target}</strong><span>Source</span><strong>{selected.source}</strong><span>Chi tiết</span><p>{selected.detail}</p></div></WorkflowDialog>}</div>;
+  const visible = auditEvents.filter((event) => (!filter || event.result === filter) && `${event.actor} ${event.action} ${auditActionLabel(event.action)} ${event.target}`.toLocaleLowerCase("vi").includes(query.trim().toLocaleLowerCase("vi")));
+  function exportLog() { const payload = JSON.stringify(visible, null, 2); const url = URL.createObjectURL(new Blob([payload], { type: "application/json" })); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "ohriise-audit-log.json"; anchor.click(); URL.revokeObjectURL(url); toast.success("Đã tải nhật ký."); }
+  return <div className="page-stack"><WorkspaceHeader eyebrow="SECURITY AUDIT" title="Nhật ký & cảnh báo" description="Dấu vết dùng chung cho truy cập và thay đổi hệ thống." action={<button className="secondary-button" onClick={exportLog}><Download size={15} strokeWidth={1.5} /> Tải nhật ký JSON</button>} /><section className="audit-toolbar"><div>{[["", "Tất cả"], ...Object.entries(auditResults)].map(([value, label]) => <button className={filter === value ? "is-active" : ""} aria-pressed={filter === value} onClick={() => setFilter(value)} key={value}>{label}</button>)}</div><div className="compact-search"><Search size={14} strokeWidth={1.5} /><input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Tìm trong nhật ký" placeholder="Người thực hiện, thao tác hoặc đối tượng…" /></div></section><section className="panel audit-list" tabIndex={0} aria-label="Danh sách sự kiện"><div className="audit-header"><span>Thời gian</span><span>Người thực hiện</span><span>Thao tác</span><span>Đối tượng</span><span>Kết quả</span><span>Nguồn</span></div>{visible.map((event) => <button key={event.id} onClick={() => setSelected(event)}><time>{event.time}<small>{event.date}</small></time><strong>{event.actor === "Unknown" ? "Chưa xác định" : event.actor}</strong><span>{auditActionLabel(event.action)}</span><span>{event.target}</span><StatusPill tone={event.result === "success" || event.result === "reviewed" ? "success" : event.result === "pending" ? "warning" : "danger"}>{auditResults[event.result]}</StatusPill><code>{event.source}</code></button>)}{!visible.length && <p className="hr-empty">Không tìm thấy sự kiện phù hợp.</p>}</section>{selected && <WorkflowDialog open onOpenChange={(open) => !open && setSelected(null)} title={auditActionLabel(selected.action)} description={`${selected.actor === "Unknown" ? "Chưa xác định" : selected.actor} · ${selected.date} ${selected.time}`} footer={<button className="primary-button" onClick={() => setSelected(null)}>Đóng</button>}><div className="audit-detail"><span>Mã sự kiện</span><code>{selected.id}</code><span>Mã thao tác</span><code>{selected.action}</code><span>Đối tượng</span><strong>{selected.target}</strong><span>Nguồn</span><strong>{selected.source}</strong><span>Chi tiết</span><p>{selected.detail}</p></div></WorkflowDialog>}</div>;
 }
 
 type Delegation = { id: string; from: string; to: string; capability: string; start: string; end: string; status: "active" | "scheduled" | "expired" };

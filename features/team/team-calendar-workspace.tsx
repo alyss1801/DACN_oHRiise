@@ -23,7 +23,7 @@ export function TeamCalendarWorkspace({ onNavigate }: { onNavigate: (id: string)
   const { store: leaveStore } = useLeaveDemo();
   const { requests } = useDemoData();
   const { store: wfhStore } = useWfhDemo();
-  const selfId = personaEmployeeIds[session.id];
+  const selfId = (session.employeeId ?? personaEmployeeIds[session.id]);
   const reports = employees.filter((item) => item.managerId === selfId && item.status !== "inactive");
   const sources = { attendance, shiftAssignments, selfPunches, leave: leaveStore.requests, requests, wfhSessions: wfhStore.sessions };
   const [mode, setMode] = useState<"week" | "month">("week");

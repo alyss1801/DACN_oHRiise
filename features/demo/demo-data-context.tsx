@@ -1,5 +1,7 @@
 "use client";
 
+import { backendApi, useBackendIdentity } from "@/components/authenticated-application";
+import type { DemoState } from "@/lib/backend-demo/types";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { demoBusinessNow } from "@/lib/demo-clock";
 
@@ -146,6 +148,7 @@ type DemoDataContextValue = {
 const DemoDataContext = createContext<DemoDataContextValue | null>(null);
 
 export function DemoDataProvider({ children }: { children: React.ReactNode }) {
+  const identity = useBackendIdentity();
   const [wfhReportStatus, setWfhReportStatus] = useState<WfhReportStatus>("required");
   const [requests, setRequests] = useState<BusinessRequest[]>(() => {
     if (typeof window === "undefined") return initialRequests;
@@ -157,16 +160,18 @@ export function DemoDataProvider({ children }: { children: React.ReactNode }) {
   const [selectedAccountId, setSelectedAccountId] = useState(initialAccounts[0].id);
   const [accessReviews, setAccessReviews] = useState(initialReviews);
   const [auditEvents, setAuditEvents] = useState(initialAudit);
-  useEffect(() => { window.localStorage.setItem("ohriise-business-requests-v1", JSON.stringify(requests)); }, [requests]);
+  useEffect(() => { if (!identity) window.localStorage.setItem("ohriise-business-requests-v1", JSON.stringify(requests)); }, [requests, identity]);
+  useEffect(() => { if (!identity) return; let active = true; const refresh = () => backendApi<DemoState>("state").then((next) => { if (active) setRequests(next.requests); }).catch(() => {}); void refresh(); const timer = setInterval(() => void refresh(), 2500); return () => { active = false; clearInterval(timer); }; }, [identity]);
   useEffect(() => { requestsRef.current = requests; }, [requests]);
   useEffect(() => {
+    if (identity) return;
     const sync = (event: StorageEvent) => {
       if (event.key !== "ohriise-business-requests-v1" || !event.newValue) return;
       try { const parsed = JSON.parse(event.newValue); if (Array.isArray(parsed)) { const next = parsed.map(normalizeLegacyWfh); requestsRef.current = next; setRequests(next); } } catch { /* Keep current requests on malformed storage. */ }
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, []);
+  }, [identity]);
 
   function addAuditEvent(event: Omit<AuditEvent, "id" | "time" | "date">) {
     const now = demoBusinessNow();

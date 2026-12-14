@@ -1,0 +1,23 @@
+import type { BusinessRequest } from "../../features/demo/demo-data-context";
+import type { AccessReview, Account, AccessTemplate, TemporaryDelegation } from "../../features/admin/iam/types";
+import type { WorkflowDraft } from "../workflow-designer/model";
+import type { MailMessage } from "../../features/communications/communications-model";
+import type { CommunicationStore } from "../../features/communications/communications-model";
+import type { HrState } from "../../features/hr/hr-demo-data";
+import type { LeaveStore } from "../../features/leave/leave-model";
+import type { WfhStore } from "../../features/wfh/wfh-model";
+
+export type DemoRole = "employee" | "team-lead" | "hr" | "admin";
+export type StoredUser = { id: string; role: DemoRole; employeeId: string; email: string; name: string; salt: string; passwordHash: string; account: Account; version: number };
+export type DemoAudit = { id: string; at: string; actorId: string; action: string; target: string; reason: string; before?: string; after?: string };
+export type DemoDatabase = { schemaVersion: 1; workflowPermissionVersion?: number; workflowDrafts?: WorkflowDraft[]; mobileMail?: MailMessage[]; operations?: SharedOperations; accessReviews?: AccessReview[]; delegations?: TemporaryDelegation[]; branches?: BranchRegistry; users: StoredUser[]; templates: AccessTemplate[]; sessions: { hash: string; userId: string; expiresAt: number }[]; requests: BusinessRequest[]; audit: DemoAudit[]; failures: Record<string, { count: number; until: number }>; commands: { userId: string; key: string; hash: string; requestId: string }[] };
+export type SharedOperations = { hr: HrState; leave: LeaveStore; wfh: WfhStore; communications: CommunicationStore; profiles?: Record<string, PersonalProfile>; noticeReceipts?: Record<string, string[]> };
+export type ProfileRecord = { id: string; title: string; organization: string; detail: string; period: string };
+export type PersonalProfile = { contact: { phone: string; address: string }; education: ProfileRecord[]; certificates: ProfileRecord[]; avatar?: string };
+export type DemoUser = Pick<StoredUser, "id" | "role" | "employeeId" | "email" | "name" | "version"> & { branch: string; department: string; allowedCodes: string[]; scope: Account["scope"]; templateNames: string[]; governance?: { reviews: boolean; delegations: boolean } };
+export type DemoState = { user: DemoUser; businessDate: string; requests: BusinessRequest[]; accounts: DemoUser[]; audit: DemoAudit[] };
+export type DemoReport = { employeeId: string; name: string; submitted: number; pending: number; approved: number; rejected: number };
+export type MobileMailInput = { subject: string; body: string; key: string };
+export type MobileMailAction = "read" | "star" | "archive" | "unarchive" | "trash" | "restore";
+export type MobileMailbox = { recipient: { name: string; address: string } | null; inbox: MailMessage[]; sent: MailMessage[]; messages: MailMessage[] };
+export type BranchRegistry = { version: 1; branches: { code: string; name: string; address: string; timezone: string; status: "active" | "inactive" }[]; locations: { id: string; branch: string; name: string; latitude: number; longitude: number; radius: number; effectiveAt: string; status: "active" | "inactive" }[] };

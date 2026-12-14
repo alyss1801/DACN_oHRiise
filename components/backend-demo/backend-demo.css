@@ -1,0 +1,41 @@
+.backend-shell { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100dvh; }
+.backend-nav { padding: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 16px; }
+.backend-product-label { font-size: 13px; color: var(--text-muted); }
+.backend-nav nav { display: grid; gap: 6px; }
+.backend-nav nav button { display: flex; align-items: center; gap: 10px; padding: 13px 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.backend-nav nav button.active { color: var(--brand-blue); background: color-mix(in srgb, var(--brand-blue) 9%, var(--surface)); font-weight: 600; }
+.backend-identity { margin-top: auto; display: grid; gap: 8px; font-size: 14px; }
+.backend-identity small { overflow-wrap: anywhere; }
+.backend-main { min-width: 0; padding: 24px 30px; }
+.backend-topbar, .backend-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.backend-topbar h1 { font-size: 24px; margin: 0 0 7px; }
+.backend-topbar span, .backend-sync, .backend-section p, .backend-login p, .backend-login small { color: var(--text-secondary); font-size: 14px; line-height: 1.6; }
+.backend-sync { display: flex; justify-content: space-between; gap: 10px; margin: 20px 0; font-size: 12px; }
+.backend-section { padding: 22px; margin-bottom: 18px; border-radius: 12px; box-shadow: none; background: var(--surface); }
+.backend-section h2 { margin: 0 0 14px; font-size: 18px; }
+.backend-section form { display: grid; gap: 16px; }
+.backend-section form > button { justify-self: start; }
+.backend-form-grid { display: grid; grid-template-columns: minmax(170px, .65fr) minmax(240px, 1.35fr); gap: 18px; }
+.backend-shell input, .backend-shell textarea, .backend-shell select, .backend-login input { width: 100%; border-radius: 7px; background: var(--control-fill); color: var(--text-primary); padding: 10px 12px; font: inherit; min-height: 42px; }
+.backend-shell textarea { min-height: 80px; resize: vertical; }
+.backend-shell .form-field, .backend-login .form-field { display: grid; gap: 8px; }
+.backend-filters { display: flex; gap: 10px; flex-wrap: wrap; flex: 1; max-width: 520px; }
+.backend-filters input { flex: 1 1 190px; }.backend-filters select { width: auto; }
+.backend-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px; }
+.backend-facts article { padding: 20px; border-radius: 12px; background: var(--surface); }
+.backend-facts span { color: var(--text-muted); font-size: 13px; display: block; margin-bottom: 12px; }
+.backend-facts strong { font-size: 24px; }
+.backend-shell .table-scroll { max-height: 430px; overflow: auto; }
+.backend-shell .data-table { min-width: 650px; width: 100%; }
+.backend-shell .data-table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.backend-shell .data-table td { white-space: normal; max-width: 320px; overflow-wrap: anywhere; }
+.backend-shell .data-table small { display: block; font-size: 11px; margin-top: 5px; color: var(--text-muted); }
+.backend-record-id { overflow-wrap: anywhere; }
+.backend-actions { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
+.backend-alert { padding: 14px 18px; border-radius: 8px; background: var(--surface); margin: 12px 0; color: var(--brand-green); }
+.backend-alert.error { color: var(--danger); }.backend-alert button { margin-left: 10px; background: transparent; border: 0; text-decoration: underline; cursor: pointer; }
+.backend-login, .backend-loading { min-height: 100dvh; display: grid; place-items: center; padding: 24px; }
+.backend-login > section { max-width: 460px; width: 100%; padding: 32px; border-radius: 14px; background: var(--surface); }
+.backend-login form { display: grid; gap: 18px; margin: 24px 0; }.backend-login h1 { font-size: 24px; }
+@media(max-width: 900px) { .backend-shell { grid-template-columns: 1fr; }.backend-nav .brand-lockup, .backend-product-label { display: none; }.backend-nav nav { display: flex; flex-wrap: wrap; }.backend-identity { grid-template-columns: 1fr auto; }.backend-identity span, .backend-identity small { display: none; }.backend-main { padding: 20px; }.backend-form-grid { grid-template-columns: 1fr; } }
+@media(max-width: 560px) { .backend-facts { grid-template-columns: 1fr; gap: 8px; }.backend-facts article { padding: 14px; }.backend-facts strong { font-size: 20px; }.backend-section { padding: 16px; }.backend-main { padding: 14px; }.backend-sync { flex-direction: column; } }

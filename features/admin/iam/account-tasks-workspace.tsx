@@ -36,7 +36,7 @@ export function AccountTasksWorkspace({ initialKind = "onboarding", onNavigate }
         !account ? "Chưa có tài khoản IAM" : account.status === "inactive" ? "IAM đã vô hiệu nhưng checklist chưa đồng bộ" : "",
         !disableIsDue(item, demoBusinessNow().toISOString()) ? `Chưa đến giờ khóa (${scheduledDisableAt(item) ? new Date(scheduledDisableAt(item)!).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "chưa xác định"})` : "",
         item.tasks.some((task) => task.id !== "account" && !task.doneAt) ? "Checklist bàn giao chưa hoàn tất" : "",
-        assets.some((asset) => asset.holderId === item.employeeId) ? "Còn tài sản chưa thu hồi" : "",
+        (item.hasUnreturnedAssets ?? assets.some((asset) => asset.holderId === item.employeeId)) ? "Còn tài sản chưa thu hồi" : "",
       ].filter(Boolean);
       return { item, person, account, blockers };
     });
@@ -49,18 +49,18 @@ export function AccountTasksWorkspace({ initialKind = "onboarding", onNavigate }
   const selected = rows.find(({ item }) => item.id === selectedId && item.kind === kind);
   const readyToAct = selected && selected.blockers.length === 0 && note.trim().length >= 8 && can("accounts", "edit");
 
-  function provision() {
+  async function provision() {
     if (!selected || selected.item.kind !== "onboarding" || selected.account || !can("accounts", "create")) return;
-    const id = createAccount(selected.item.employeeId);
+    const id = await createAccount(selected.item.employeeId);
     if (!id) { toast.error("Không thể tạo tài khoản; kiểm tra nhân sự hoặc tài khoản trùng."); return; }
     toast.success("Đã tạo tài khoản chờ kích hoạt cho đúng nhân sự trong demo.");
   }
 
-  function submit() {
+  async function submit() {
     if (!selected || !readyToAct) return;
-    const success = selected.item.kind === "onboarding"
+    const success = await (selected.item.kind === "onboarding"
       ? completeOnboardingAccount(selected.item.id, note)
-      : completeOffboardingAccount(selected.item.id, note);
+      : completeOffboardingAccount(selected.item.id, note));
     if (!success) { toast.error("Điều kiện đã thay đổi. Vui lòng kiểm tra lại tài khoản và checklist."); return; }
     toast.success(selected.item.kind === "onboarding" ? "Đã kích hoạt IAM và hoàn tất bước tài khoản onboarding trong demo." : "Đã ghi nhận vô hiệu hóa IAM và hoàn tất offboarding trong demo.");
     setSelectedId(""); setNote(""); setConfirm(false);
@@ -68,7 +68,7 @@ export function AccountTasksWorkspace({ initialKind = "onboarding", onNavigate }
 
   return <div className="page-stack iam-account-tasks">
     <WorkspaceHeader eyebrow="SYSTEM ADMIN · VÒNG ĐỜI TÀI KHOẢN" title="Tác vụ tài khoản" description={`${rows.filter((row) => row.item.kind === kind).length} hồ sơ ${kind === "onboarding" ? "chờ cấp/kích hoạt" : "chờ vô hiệu hóa"} · ngày nghiệp vụ ${hrDate(demoBusinessDate())}.`} />
-    <nav className="hr-core-tabs" aria-label="Loại tác vụ tài khoản">
+    <nav className="segment-control hr-core-tabs" aria-label="Loại tác vụ tài khoản">
       <button className={kind === "onboarding" ? "active" : ""} aria-pressed={kind === "onboarding"} onClick={() => { setKind("onboarding"); setSelectedId(""); setConfirm(false); }}>Cấp tài khoản ({rows.filter((row) => row.item.kind === "onboarding").length})</button>
       <button className={kind === "offboarding" ? "active" : ""} aria-pressed={kind === "offboarding"} onClick={() => { setKind("offboarding"); setSelectedId(""); setConfirm(false); }}>Khóa theo lịch ({rows.filter((row) => row.item.kind === "offboarding").length})</button>
     </nav>

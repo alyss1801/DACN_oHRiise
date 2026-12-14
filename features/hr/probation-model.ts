@@ -5,7 +5,7 @@ import { assessmentError, probationTemplates, templateForDepartment, type Probat
 type ProbationState = Pick<HrState, "employees" | "probationReviews" | "contracts" | "cases">;
 export type ProbationResult = { ok: true; state: ProbationState; review: HrProbationReview } | { ok: false; error: string };
 
-export function assignProbationReview(state: ProbationState, input: { employeeId: string; dueAt: string; actorId: string; actor: string; at: string; businessDate: string; templateId?: string }): ProbationResult {
+export function assignProbationReview(state: ProbationState, input: { id?: string; employeeId: string; dueAt: string; actorId: string; actor: string; at: string; businessDate: string; templateId?: string }): ProbationResult {
   const person = state.employees.find((item) => item.id === input.employeeId);
   const manager = state.employees.find((item) => item.id === person?.managerId);
   if (!person || person.status !== "probation") return { ok: false, error: "Chỉ giao đánh giá cho nhân sự đang thử việc." };
@@ -16,7 +16,7 @@ export function assignProbationReview(state: ProbationState, input: { employeeId
   if ((state.probationReviews ?? []).some((item) => item.employeeId === person.id && item.status !== "activated")) return { ok: false, error: "Nhân sự đã có đánh giá thử việc đang mở hoặc đang offboarding." };
   const templateId = input.templateId ?? templateForDepartment(person.department);
   if (!probationTemplates[templateId]) return { ok: false, error: "Mẫu đánh giá không hợp lệ." };
-  const review: HrProbationReview = { id: `PR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, employeeId: person.id, managerId: manager.id, dueAt: input.dueAt, status: "assigned", version: 1, assignedAt: input.at, assignedBy: input.actor.trim(), templateId, templateVersion: probationTemplates[templateId].version };
+  const review: HrProbationReview = { id: input.id ?? `PR-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, employeeId: person.id, managerId: manager.id, dueAt: input.dueAt, status: "assigned", version: 1, assignedAt: input.at, assignedBy: input.actor.trim(), templateId, templateVersion: probationTemplates[templateId].version };
   return { ok: true, review, state: { ...state, probationReviews: [review, ...(state.probationReviews ?? [])] } };
 }
 

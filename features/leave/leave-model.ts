@@ -45,9 +45,9 @@ export function leaveBalance(store: LeaveStore, employeeId: string, adjustment =
   const reserved = annual.filter((item) => item.status === "manager-pending" || item.status === "hr-pending").reduce((sum, item) => sum + item.days, 0);
   return { entitlement, adjustment, used, reserved, available: entitlement + adjustment - used - reserved };
 }
-export function submitLeave(store: LeaveStore, input: Omit<LeaveRequest, "status" | "days" | "events" | "submittedAt" | "policyVersion" | "entitlementAtSubmit">, now: string, adjustment: number, businessDate: string, policy: { days: number; version: number }): LeaveResult {
+export function submitLeave(store: LeaveStore, input: Omit<LeaveRequest, "status" | "days" | "events" | "submittedAt" | "policyVersion" | "entitlementAtSubmit">, now: string, adjustment: number, businessDate: string, policy: { days: number; version: number }, singleReviewer = false): LeaveResult {
   if (store.requests.some((item) => item.id === input.id)) return { ok: false, error: "Mã đơn đã tồn tại." };
-  if (!input.employeeId || !input.managerId || !input.hrReviewerId || input.employeeId === input.managerId || input.employeeId === input.hrReviewerId || input.managerId === input.hrReviewerId) return { ok: false, error: "Tuyến duyệt không hợp lệ hoặc có tự duyệt." };
+  if (!input.employeeId || !input.managerId || !input.hrReviewerId || input.employeeId === input.managerId || input.employeeId === input.hrReviewerId || (input.managerId === input.hrReviewerId && !singleReviewer)) return { ok: false, error: "Tuyến duyệt không hợp lệ hoặc có tự duyệt." };
   const days = leaveDays(input.from, input.to, input.portion);
   if (!days) return { ok: false, error: "Khoảng ngày nghỉ không hợp lệ hoặc không có ngày làm việc." };
   if (input.from < businessDate) return { ok: false, error: "Không thể tạo đơn cho ngày đã qua." };
@@ -56,7 +56,7 @@ export function submitLeave(store: LeaveStore, input: Omit<LeaveRequest, "status
   if (input.from.slice(0, 4) !== input.to.slice(0, 4)) return { ok: false, error: "Đơn nghỉ qua năm cần tách thành hai đơn." };
   if (!Number.isFinite(policy.days) || policy.days < 0 || policy.version < 1) return { ok: false, error: "Chưa có chính sách quỹ phép hợp lệ." };
   if (input.type === "annual" && leaveBalance(store, input.employeeId, adjustment, policy.days, input.from.slice(0, 4)).available < days) return { ok: false, error: "Số ngày phép khả dụng không đủ." };
-  const request: LeaveRequest = { ...input, days, policyVersion: policy.version, entitlementAtSubmit: policy.days, status: "manager-pending", submittedAt: now, events: [{ at: now, actorId: input.employeeId, action: "submitted", note: input.reason.trim() }] };
+  const request: LeaveRequest = { ...input, days, policyVersion: policy.version, entitlementAtSubmit: policy.days, status: singleReviewer ? "hr-pending" : "manager-pending", submittedAt: now, events: [{ at: now, actorId: input.employeeId, action: "submitted", note: input.reason.trim() }] };
   return { ok: true, store: { ...store, requests: [request, ...store.requests] }, request };
 }
 export function transitionLeave(store: LeaveStore, id: string, actorId: string, action: "approve" | "reject" | "withdraw" | "request-cancellation" | "approve-cancellation" | "reject-cancellation", note: string, now: string): LeaveResult {

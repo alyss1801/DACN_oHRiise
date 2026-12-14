@@ -20,9 +20,9 @@ export function AnnouncementChannels({ channelId, onSelect, selectedAnnouncement
   const channel = channels.find((item) => item.id === channelId) ?? channels[0];
   const posts = store.announcements.filter((item) => item.channelId === channel?.id && (item.recipientKeys.includes(account.key) || item.actorKey === account.key));
   const canPublish = !!channel && canPostChannel(session, account, channel);
-  function submit() {
+  async function submit() {
     if (!channel) return;
-    const result = publish(channel.id, title, body, emailCopy);
+    const result = await publish(channel.id, title, body, emailCopy);
     if (!result.ok) { toast.error(result.error); return; }
     setComposeOpen(false); setTitle(""); setBody(""); setEmailCopy(false);
     toast.success(emailCopy ? "Đã đăng thông báo và tạo bản sao email demo." : "Đã đăng thông báo.");

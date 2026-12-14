@@ -14,7 +14,7 @@ export function ContractWorkspace() {
   const [selectedId, setSelectedId] = useState("");
   const { session } = useSession();
   const { employees, contracts } = useHrDemo();
-  const employeeId = personaEmployeeIds[session.id];
+  const employeeId = (session.employeeId ?? personaEmployeeIds[session.id]);
   const person = employees.find((item) => item.id === employeeId);
   const own = contracts.filter((item) => item.employeeId === employeeId).sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   const current = own.find((item) => effectiveContractStatus(item, hrToday()) === "active");
@@ -23,7 +23,7 @@ export function ContractWorkspace() {
   return <div className="page-stack">
     <WorkspaceHeader title="Hợp đồng lao động" action={current && <button type="button" className="primary-button" onClick={() => setSelectedId(current.id)}>Xem hợp đồng</button>} />
     {person && <section className="contract-layout">
-      <article className="panel contract-hero"><div className="contract-icon"><FileText size={24} strokeWidth={1.5} /></div><div><span className="eyebrow">{current ? "HỢP ĐỒNG HIỆU LỰC" : "CHƯA CÓ HỢP ĐỒNG HIỆU LỰC"}</span><h3>{current?.type ?? "Đang chờ HR hoàn tất hồ sơ"}</h3><p className="mono">{current ? `${current.id} · Phiên bản ${current.version}` : person.id}</p></div>{current && <StatusPill tone="success">{current.document === "verified" ? "Đã xác minh bản ký" : "Chờ xác minh bản ký"}</StatusPill>}{current && <div className="contract-dates"><div><span>Ngày bắt đầu</span><strong>{hrDate(current.startsAt)}</strong></div><i /><div><span>Ngày kết thúc</span><strong>{hrContractEnd(current.endsAt)}</strong></div></div>}</article>
+      <article className="panel contract-hero"><div className="contract-icon"><FileText size={24} strokeWidth={1.5} /></div><div><span className="eyebrow">{current ? "HỢP ĐỒNG HIỆU LỰC" : "CHƯA CÓ HỢP ĐỒNG HIỆU LỰC"}</span><h3>{current?.type ?? "Đang chờ HR hoàn tất hồ sơ"}</h3><p className="mono">{current ? `${current.id} · Phiên bản ${current.version}` : person.id}</p></div>{current && <StatusPill tone="success">{current.document === "verified" ? "Đã xác minh bản ký" : "Chờ xác minh bản ký"}</StatusPill>}{current && <div className="contract-dates"><div><span>Ngày bắt đầu</span><strong>{hrDate(current.startsAt)}</strong></div><div><span>Ngày kết thúc</span><strong>{hrContractEnd(current.endsAt)}</strong></div></div>}</article>
       <aside className="panel contract-side"><span className="eyebrow">THÔNG TIN CÔNG VIỆC</span><div className="contract-fields"><div><span>Nhân viên</span><strong>{person.name} · {person.id}</strong></div><div><span>Chức danh</span><strong>{person.position}</strong></div><div><span>Phòng ban</span><strong>{person.department}</strong></div><div><span>Chi nhánh</span><strong>{person.branch}</strong></div><div><span>Loại hình</span><strong>{person.employmentType}</strong></div></div></aside>
     </section>}
     {!person && <section className="panel"><p>Persona này chưa liên kết hồ sơ nhân viên demo. Admin kỹ thuật không mặc nhiên xem hợp đồng HR.</p></section>}

@@ -1,16 +1,19 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { backendApi } from "@/components/authenticated-application";
+import { useBackendSnapshot } from "@/components/use-backend-snapshot";
 import { demoBusinessDate, demoBusinessNow } from "@/lib/demo-clock";
 import type { BusinessRequest } from "@/features/demo/demo-data-context";
 import { applyWfhCommand, emptyWfhStore, reviewWfhSession } from "./wfh-model";
 import type { WfhCommand, WfhResult, WfhReviewCommand, WfhStore } from "./wfh-model";
 
 const key = "ohriise-wfh-demo-v1";
-type Value = { store: WfhStore; run: (request: BusinessRequest | undefined, command: Omit<WfhCommand, "at" | "businessDate">) => WfhResult; review: (request: BusinessRequest | undefined, command: Omit<WfhReviewCommand, "at">) => WfhResult; resetWfhDemo: () => void };
+type Value = { store: WfhStore; run: (request: BusinessRequest | undefined, command: Omit<WfhCommand, "at" | "businessDate">) => Promise<WfhResult>; review: (request: BusinessRequest | undefined, command: Omit<WfhReviewCommand, "at">) => Promise<WfhResult>; resetWfhDemo: () => void };
 const Context = createContext<Value | null>(null);
 
 export function WfhDemoProvider({ children }: { children: React.ReactNode }) {
+  const shared = useBackendSnapshot("wfh/sessions", emptyWfhStore);
   const [store, setStore] = useState<WfhStore>(emptyWfhStore);
   const current = useRef(store);
   const [hydrated, setHydrated] = useState(false);
@@ -28,18 +31,33 @@ export function WfhDemoProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener("storage", sync); return () => window.removeEventListener("storage", sync);
   }, []);
   useEffect(() => { if (hydrated) window.localStorage.setItem(key, JSON.stringify(store)); }, [hydrated, store]);
-  function run(request: BusinessRequest | undefined, command: Omit<WfhCommand, "at" | "businessDate">) {
+  async function serverAction(path: string, payload: unknown): Promise<WfhResult> {
+    try {
+      const result = await backendApi<{ store: WfhStore; session: Extract<WfhResult, { ok: true }>["session"] }>(path, payload);
+      shared.replace(result.store);
+      return { ok: true, ...result };
+    } catch (cause) { return { ok: false, error: (cause as Error).message }; }
+  }
+  async function run(request: BusinessRequest | undefined, command: Omit<WfhCommand, "at" | "businessDate">): Promise<WfhResult> {
+    if (shared.connected) {
+      const { requestId, action, expectedVersion, reportText } = command;
+      return serverAction("wfh/sessions", { requestId, action, expectedVersion, reportText });
+    }
     const result = applyWfhCommand(current.current, request, { ...command, at: demoBusinessNow().toISOString(), businessDate: demoBusinessDate() });
     if (result.ok) { current.current = result.store; setStore(result.store); }
     return result;
   }
-  function review(request: BusinessRequest | undefined, command: Omit<WfhReviewCommand, "at">) {
+  async function review(request: BusinessRequest | undefined, command: Omit<WfhReviewCommand, "at">): Promise<WfhResult> {
+    if (shared.connected) {
+      const { requestId, decision, expectedVersion, reason } = command;
+      return serverAction("wfh/review", { requestId, decision, expectedVersion, reason });
+    }
     const result = reviewWfhSession(current.current, request, { ...command, at: demoBusinessNow().toISOString() });
     if (result.ok) { current.current = result.store; setStore(result.store); }
     return result;
   }
   function resetWfhDemo() { current.current = emptyWfhStore; setStore(emptyWfhStore); window.localStorage.removeItem(key); }
-  return <Context.Provider value={{ store, run, review, resetWfhDemo }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ store: shared.connected ? shared.snapshot : store, run, review, resetWfhDemo }}>{children}</Context.Provider>;
 }
 
 export function useWfhDemo() { const value = useContext(Context); if (!value) throw new Error("useWfhDemo must be used within WfhDemoProvider"); return value; }

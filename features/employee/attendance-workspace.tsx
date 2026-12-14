@@ -71,7 +71,7 @@ export function AttendanceWorkspace({
           </button>
         }
       />
-      <nav className="module-tabs" aria-label="Chức năng chấm công">{[["overview","Tổng quan"],["history","Lịch sử điểm danh"],["adjustment","Đơn điều chỉnh"],["wfh","Làm việc từ xa"],["schedule","Quản lý ca"]].map(([id,label]) => <button className={activeTab === id ? "is-active" : ""} key={id} onClick={() => { setActiveTab(id); if (id === "adjustment") setDialogOpen(true); else if (id === "wfh") onNavigate("wfh"); else if (id === "schedule") onNavigate("schedule"); else window.requestAnimationFrame(() => document.getElementById(id === "history" ? "attendance-history" : "attendance-overview")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>{label}</button>)}</nav>
+      <nav className="segment-control module-tabs" aria-label="Chức năng chấm công">{[["overview","Tổng quan"],["history","Lịch sử điểm danh"],["adjustment","Đơn điều chỉnh"],["wfh","Làm việc từ xa"],["schedule","Quản lý ca"]].map(([id,label]) => <button className={activeTab === id ? "is-active" : ""} key={id} onClick={() => { setActiveTab(id); if (id === "adjustment") setDialogOpen(true); else if (id === "wfh") onNavigate("wfh"); else if (id === "schedule") onNavigate("schedule"); else window.requestAnimationFrame(() => document.getElementById(id === "history" ? "attendance-history" : "attendance-overview")?.scrollIntoView({ behavior: "smooth", block: "start" })); }}>{label}</button>)}</nav>
       <section className="attendance-overview" id="attendance-overview">
         <article className="panel attendance-live">
           <div className="panel-heading compact">
@@ -89,7 +89,6 @@ export function AttendanceWorkspace({
                 <MapPin size={12} strokeWidth={1.5} /> HCM-Q1 · hợp lệ
               </small>
             </div>
-            <i />
             <div>
               <span>Thời gian hiện tại</span>
               <strong>14:36</strong>
@@ -97,7 +96,6 @@ export function AttendanceWorkspace({
                 <Clock3 size={12} strokeWidth={1.5} /> Đã làm 4h 54p
               </small>
             </div>
-            <i />
             <div>
               <span>Check-out</span>
               <strong>--:--</strong>

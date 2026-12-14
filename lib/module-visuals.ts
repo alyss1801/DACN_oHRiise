@@ -66,8 +66,8 @@ export const moduleVisuals: Record<string, ModuleVisual> = {
     accent: "#00bfe8",
   },
   "ai-cv": {
-    asset: "/assets/ohriise/09_ai-recruitment_cv-jd-matching_candidate-ranking.png",
-    alt: "Minh họa AI tuyển dụng",
+    asset: "/assets/ohriise/02_employee-profile_records-management_form-ui.png",
+    alt: "Minh họa hồ sơ tuyển dụng",
     accent: "#00d2c8",
   },
   performance: {

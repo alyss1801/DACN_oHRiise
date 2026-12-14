@@ -39,7 +39,7 @@ export function HrAssetsWorkspace({ moduleId, onNavigate }: { moduleId: string; 
   const choose = (next: Action) => { setAction(next); setTarget(""); setCondition(selected?.condition ?? ""); setAccessories(openHandover?.accessories ?? ""); setEvidence(""); setReason(""); };
   const save = () => {
     if (!selected || !can("hr-assets", "edit")) return;
-    const common = { assetId: selected.id, actorId: personaEmployeeIds[session.id] ?? session.id, at: demoBusinessNow().toISOString(), expectedVersion: selected.version ?? 1 };
+    const common = { assetId: selected.id, actorId: (session.employeeId ?? personaEmployeeIds[session.id]) ?? session.id, at: demoBusinessNow().toISOString(), expectedVersion: selected.version ?? 1 };
     let command: AssetCommand;
     if (action === "issue" || action === "transfer") command = { ...common, type: action, employeeId: target, condition, accessories, evidence };
     else if (action === "request-return") command = { ...common, type: action, reason };

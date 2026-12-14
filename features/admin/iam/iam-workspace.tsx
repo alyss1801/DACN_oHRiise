@@ -2,6 +2,7 @@
 
 import { FileCheck2, KeyRound, ShieldCheck, UserRoundCog, UsersRound, UserRoundX } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useSession } from "@/features/session/session-context";
 import { AssignmentWorkspace } from "./assignment-workspace";
 import { DelegationWorkspace } from "./delegation-workspace";
 import { ReviewWorkspace } from "./review-workspace";
@@ -19,10 +20,12 @@ const tabs = [
 ];
 
 export function IamWorkspace({ moduleId, onNavigate }: { moduleId: string; onNavigate: (id: string) => void }) {
+  const { can, session } = useSession();
+  const items = can("accounts") ? tabs : tabs.filter((tab) => tab.id === "access/reviews" && session.governance?.reviews || tab.id === "access/delegation" && session.governance?.delegations);
   const section = moduleId.split("/")[1] ?? "users";
   return <div className="page-stack iam-page">
-    <nav className="iam-tabs" aria-label="Điều hướng Người dùng và phân quyền">
-      {tabs.map((tab) => { const Icon = tab.icon; const active = moduleId === tab.id || moduleId.startsWith(`${tab.id}/`); return <button key={tab.id} className={cn(active && "is-active")} onClick={() => onNavigate(tab.id)}><Icon size={16} /><span>{tab.label}</span></button>; })}
+    <nav className="segment-control iam-tabs" aria-label="Điều hướng Người dùng và phân quyền">
+      {items.map((tab) => { const Icon = tab.icon; const active = moduleId === tab.id || moduleId.startsWith(`${tab.id}/`); return <button key={tab.id} className={cn(active && "is-active")} onClick={() => onNavigate(tab.id)}><Icon size={16} /><span>{tab.label}</span></button>; })}
     </nav>
     {section === "users" && <UserWorkspace moduleId={moduleId} onNavigate={onNavigate} />}
     {section === "account-tasks" && <AccountTasksWorkspace key={moduleId} initialKind={moduleId.split("/")[2] === "offboarding" ? "offboarding" : "onboarding"} onNavigate={onNavigate} />}

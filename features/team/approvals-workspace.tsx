@@ -37,7 +37,7 @@ export function ApprovalsWorkspace() {
       <WorkspaceHeader eyebrow="APPROVAL INBOX" title="Hộp thư phê duyệt" description="Xử lý yêu cầu với đầy đủ ngữ cảnh đội ngũ, chính sách và audit." />
       <section className="approval-layout panel">
         <div className="approval-master">
-          <div className="approval-filters">{filters.map((item) => <button className={filter === item ? "is-active" : ""} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div>
+          <div className="segment-control approval-filters">{filters.map((item) => <button className={filter === item ? "is-active" : ""} key={item} onClick={() => setFilter(item)}>{item}</button>)}</div>
           <div className="approval-list">{visible.map((request) => <button className={selected?.id === request.id ? "is-active" : ""} key={request.id} onClick={() => setSelectedId(request.id)}><div className="avatar avatar-sm">{request.initials}</div><div><span>{request.type} · {request.submitted}</span><strong>{request.employee}</strong><p>{request.detail}</p></div>{request.status === "pending" || request.status === "hr-review" ? <ChevronRight size={15} strokeWidth={1.5} /> : <StatusPill tone={request.status === "approved" ? "success" : "danger"}>{request.status === "approved" ? "Đã duyệt" : "Từ chối"}</StatusPill>}</button>)}</div>
         </div>
         {selected ? <article className="approval-detail">

@@ -3,6 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command } from "cmdk";
 import { Search } from "lucide-react";
+import { useRef } from "react";
 import { useSession } from "@/features/session/session-context";
 import { useDemoData } from "@/features/demo/demo-data-context";
 import { navigationFor } from "@/lib/navigation";
@@ -11,15 +12,28 @@ export function CommandMenu({ open, onOpenChange, onNavigate }: { open: boolean;
   const { session, can } = useSession();
   const { accounts, requests, selectAccount } = useDemoData();
   const groups = navigationFor(session);
+  const openingControl = useRef<HTMLElement | null>(null);
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="dialog-overlay" />
-        <Dialog.Content className="command-dialog" aria-describedby={undefined}>
+        <Dialog.Content
+          className="command-dialog"
+          aria-describedby={undefined}
+          onOpenAutoFocus={() => {
+            openingControl.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+          }}
+          onCloseAutoFocus={(event) => {
+            const control = openingControl.current;
+            if (!control?.isConnected || control === document.body) return;
+            event.preventDefault();
+            control.focus({ preventScroll: true });
+          }}
+        >
           <Dialog.Title className="sr-only">Tìm kiếm oHRiise</Dialog.Title>
           <Command label="Tìm kiếm oHRiise">
-            <div className="command-input-wrap"><Search size={17} strokeWidth={1.5} /><Command.Input placeholder="Tìm module, tác vụ hoặc cài đặt..." autoFocus /></div>
+            <div className="command-input-wrap"><Search size={17} strokeWidth={1.5} /><Command.Input placeholder="Tìm module, tác vụ hoặc cài đặt..." /></div>
             <Command.List>
               <Command.Empty>Không tìm thấy mục phù hợp với quyền hiện tại.</Command.Empty>
               {groups.map((group) => (

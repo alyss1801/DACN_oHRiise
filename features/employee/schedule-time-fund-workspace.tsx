@@ -51,7 +51,7 @@ export function ScheduleTimeFundWorkspace() {
   return (
     <div className="page-stack schedule-fund-workspace">
       <WorkspaceHeader title="Lịch & Quỹ thời gian" subtitle="Tháng 10/2026 · Ca hành chính · 8.5 ngày phép còn lại" />
-      <nav className="module-tabs" aria-label="Lịch và quỹ thời gian">
+      <nav className="segment-control module-tabs" aria-label="Lịch và quỹ thời gian">
         <button className={view === "calendar" ? "is-active" : ""} onClick={() => setView("calendar")}>Lịch làm việc</button>
         <button className={view === "fund" ? "is-active" : ""} onClick={() => setView("fund")}>Quỹ thời gian & Quyền lợi</button>
       </nav>

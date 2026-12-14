@@ -24,3 +24,6 @@ pnpm-debug.log*
 next-env.d.ts
 
 .vercel
+
+# Persistent backend demo database / private credential notes
+/.demo/
